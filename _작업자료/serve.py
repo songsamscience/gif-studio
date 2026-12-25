@@ -1,4 +1,4 @@
-"""GIF 스튜디오 폴더를 localhost에서 여는 선택 실행 도우미."""
+"""모션랩 폴더를 localhost에서 여는 선택 실행 도우미."""
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -20,7 +20,7 @@ def main():
         print('로컬 서버를 열 수 없어요. 8768~8778 포트를 확인한 뒤 다시 실행해 주세요.')
         raise SystemExit(1)
     url = f'http://127.0.0.1:{server.server_port}/'
-    print(f'송쌤과학 GIF 스튜디오\n{url}\n종료: 이 터미널에서 Ctrl+C', flush=True)
+    print(f'송쌤과학 모션랩\n{url}\n종료: 이 터미널에서 Ctrl+C', flush=True)
     timer = Timer(0.5, lambda: webbrowser.open(url))
     timer.daemon = True
     timer.start()

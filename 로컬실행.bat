@@ -2,8 +2,8 @@
 setlocal
 chcp 65001 >nul
 cd /d "%~dp0"
-title 송쌤과학 GIF 스튜디오 - 로컬 실행
-echo 송쌤과학 GIF 스튜디오를 이 컴퓨터에서 열어요.
+title 송쌤과학 모션랩 - 로컬 실행
+echo 송쌤과학 모션랩를 이 컴퓨터에서 열어요.
 echo 실행 창을 닫거나 Ctrl+C를 누르면 서버가 종료돼요.
 echo.
 py -3 --version >nul 2>&1

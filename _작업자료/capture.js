@@ -1,4 +1,4 @@
-/* 송쌤과학 GIF 스튜디오 — 화면 공유·녹화·로컬 프레임 추출 */
+/* 송쌤과학 모션랩 — 화면 공유·녹화·영상에서 장면 꺼내기 */
 (function (global) {
   'use strict';
 
@@ -14,7 +14,7 @@
   const captureMessage = (error) => {
     const name = error && error.name;
     if (name === 'NotAllowedError') return '화면 공유가 허용되지 않았어요. 다시 선택하거나 브라우저와 macOS의 화면 녹화 권한을 확인해 주세요.';
-    if (name === 'AbortError') return '화면 공유 또는 작업을 취소했어요. 다시 선택해 주세요.';
+    if (name === 'AbortError') return '화면 고르기를 그만뒀어요. 다시 골라 주세요.';
     if (name === 'NotReadableError') return '선택한 화면을 읽을 수 없어요. 시스템 화면 녹화 권한을 확인한 뒤 브라우저를 다시 열어 주세요.';
     if (name === 'NotFoundError') return '공유할 화면을 찾지 못했어요. 녹화할 창이나 탭을 먼저 열어 주세요.';
     if (name === 'InvalidStateError') return '화면 선택은 활성 화면에서 단추를 눌러 시작해 주세요.';
@@ -110,7 +110,8 @@
     _error(error) {
       const message = captureMessage(error);
       callback(this.onError, message);
-      return new Error(message, {cause: error});
+      // reported: 화면에 이미 알린 오류. 부른 쪽에서 같은 말을 두 번 띄우지 않게 표시한다.
+      return Object.assign(new Error(message, {cause: error}), {reported: true});
     }
 
     _clearTimers() {
@@ -154,6 +155,15 @@
           : {video: true, audio: false};
       let stream;
       try {
+        const host = global.songsamHost;
+        if (host && host.has && host.has('capture.screen') && host.capture && host.capture.choose) {
+          const picked = await host.capture.choose({types: this.mode === 'tab' ? ['window'] : ['screen', 'window']});
+          if (!picked || !picked.ok) {
+            const error = new Error((picked && picked.message) || '녹화할 화면을 고르지 않았어요.');
+            if (picked && picked.error === 'cancelled') error.name = 'AbortError';
+            throw error;
+          }
+        }
         stream = await navigator.mediaDevices.getDisplayMedia(request);
         if (epoch !== this._epoch) {
           stream.getTracks().forEach((track) => track.stop());
@@ -203,7 +213,7 @@
     async start({countdown = 3, maxSeconds = 15} = {}) {
       if (this.state !== 'ready' || !this.stream) throw this._error(new Error('먼저 녹화할 화면을 선택해 주세요.'));
       const epoch = this._epoch;
-      this.maxSeconds = clamp(Number(maxSeconds) || 15, 1, 30);
+      this.maxSeconds = clamp(Number(maxSeconds) || 15, 1, 60);
       this._elapsed = 0;
       this._activeSince = 0;
       this._chunks = [];
@@ -240,7 +250,7 @@
             this._byteCount += event.data.size;
           }
           if (this._byteCount >= MAX_BYTES && ['recording', 'paused'].includes(this.state)) {
-            callback(this.onProgress, {phase: 'recording', message: '녹화 데이터가 128MB에 도달해 자동 정지했어요. 녹화 결과는 유지했어요. 구간이나 크기를 줄여 주세요.', elapsed: this.elapsed(), maxSeconds: this.maxSeconds});
+            callback(this.onProgress, {phase: 'recording', message: '녹화가 128 MB에 닿아 여기서 멈췄어요. 지금까지 담은 것은 그대로 쓸 수 있어요.', elapsed: this.elapsed(), maxSeconds: this.maxSeconds});
             this.stop().catch(() => {});
           } else if (this.state === 'recording' && this.elapsed() >= this.maxSeconds) {
             this.stop().catch(() => {});
@@ -460,7 +470,7 @@
   }
 
   async function extractGifFrames(blob, {start = 0, end, fps = 10, width = 800, region, maxFrames = 600, onProgress, signal} = {}) {
-    if (!(blob instanceof Blob) || !blob.size) throw new Error('프레임으로 만들 녹화 영상이 없어요.');
+    if (!(blob instanceof Blob) || !blob.size) throw new Error('장면으로 꺼낼 영상이 없어요.');
     if (signal && signal.aborted) throw abortError();
     const video = document.createElement('video');
     video.muted = true;
@@ -480,7 +490,7 @@
       const rate = clamp(Number(fps) || 10, 1, 30);
       const limit = Math.floor(clamp(Number(maxFrames) || 600, 1, 600));
       const count = Math.ceil(length * rate - 1e-7);
-      if (count > limit) throw new Error('선택한 구간은 ' + count + '프레임이에요. 최대 ' + limit + '프레임이 되도록 FPS를 줄이거나 구간을 짧게 선택해 주세요.');
+      if (count > limit) throw new Error('고른 구간은 장면 ' + count + '장이에요. ' + limit + '장 안쪽이 되게 구간을 줄이거나 1초에 담는 장면 수를 낮춰 주세요.');
       const sourceWidth = video.videoWidth;
       const sourceHeight = video.videoHeight;
       if (!sourceWidth || !sourceHeight) throw new Error('영상 크기를 읽지 못했어요. 다시 녹화해 주세요.');
@@ -522,6 +532,28 @@
     }
   }
 
+  async function probeVideo(blob, signal) {
+    if (!(blob instanceof Blob) || !blob.size) throw new Error('영상 파일이 비어 있어요.');
+    const video = document.createElement('video');
+    video.muted = true; video.playsInline = true; video.preload = 'auto';
+    const url = URL.createObjectURL(blob);
+    try {
+      video.src = url;
+      try { if (video.readyState < 1) await waitEvent(video, 'loadedmetadata', {signal}); }
+      catch (error) {
+        if (error && error.name === 'AbortError') throw error;
+        throw new Error('이 영상은 브라우저가 읽지 못해요. MP4(H.264)나 WebM으로 바꿔 다시 넣어 주세요.');
+      }
+      const duration = await finiteDuration(video, NaN, signal);
+      if (!video.videoWidth || !video.videoHeight) throw new Error('영상에 화면이 없어요. 소리만 든 파일은 쓸 수 없어요.');
+      return {duration, width: video.videoWidth, height: video.videoHeight};
+    } finally {
+      video.pause(); video.removeAttribute('src'); video.load(); video.remove();
+      URL.revokeObjectURL(url);
+    }
+  }
+
   global.GifCapture = GifCapture;
   global.extractGifFrames = extractGifFrames;
+  global.probeGifVideo = probeVideo;
 })(window);

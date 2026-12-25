@@ -22,7 +22,8 @@ OR OTHER DEALINGS IN THE SOFTWARE.
 
 
 Source: gifenc 1.0.3, npm package gitHead 15e2c3e65ed03c977b42fec48de59b05ee9b9f54.
-Original library bundled below; wrapper uses rgb444 palette functions.
+Original library bundled below; the wrapper (gifWorker tail, GifExport) is project code:
+rgb565 palettes, ordered dithering, unchanged-pixel transparency (2026-12-26).
 */
 (function (global) {
   function gifWorker() {
@@ -853,29 +854,96 @@ function colorTableSize(length) {
 var src_default = GIFEncoder;
 
   let encoder, settings, pending = null, accepted = 0, outputCount = 0;
-  let exactDuration = 0, emittedTicks = 0;
+  let exactDuration = 0, emittedTicks = 0, shown = null, cache = null;
   const maxTicks = 65535;
+  // 8×8 순서 무늬(점 섞기). 장면마다 같은 자리에 같은 무늬가 놓여 「바뀐 곳만 담기」와 함께 써도 흔들리지 않는다.
+  const BAYER = [0,32,8,40,2,34,10,42,48,16,56,24,50,18,58,26,12,44,4,36,14,46,6,38,60,28,52,20,62,30,54,22,
+    3,35,11,43,1,33,9,41,51,19,59,27,49,17,57,25,15,47,7,39,13,45,5,37,63,31,55,23,61,29,53,21];
   function hash(data) {
     let h = 2166136261;
     for (let i = 0; i < data.length; i++) h = Math.imul(h ^ data[i], 16777619);
     return h >>> 0;
   }
   function same(a, b) {
-    if (a.hash !== b.hash || a.rgba.length !== b.rgba.length) return false;
-    for (let i = 0; i < a.rgba.length; i++) if (a.rgba[i] !== b.rgba[i]) return false;
+    if (a.rgba.length !== b.rgba.length) return false;
+    const fuzz = settings.fuzz | 0, x = a.rgba, y = b.rgba;
+    if (!fuzz) {
+      if (a.hash !== b.hash) return false;
+      for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return false;
+      return true;
+    }
+    for (let i = 0; i < x.length; i += 4) {
+      const dr = x[i] - y[i], dg = x[i + 1] - y[i + 1], db = x[i + 2] - y[i + 2];
+      if ((dr < 0 ? -dr : dr) > fuzz || (dg < 0 ? -dg : dg) > fuzz || (db < 0 ? -db : db) > fuzz) return false;
+    }
     return true;
   }
   function flush() {
     if (!pending) return;
-    const palette = exports.quantize(pending.rgba, settings.colors, { format: 'rgb444' });
-    const indexed = exports.applyPalette(pending.rgba, palette, 'rgb444');
+    const src = pending.rgba, w = settings.width, h = settings.height, n = w * h, fuzz = settings.fuzz | 0;
+    // 1) 앞에 보인 화면과 견주어 그대로인 곳을 찾는다(그곳은 비워서 앞 장면이 비치게 한다).
+    let mask = null, changed = n;
+    if (settings.diff && shown) {
+      mask = new Uint8Array(n); changed = 0;
+      for (let i = 0, p = 0; i < n; i++, p += 4) {
+        const dr = src[p] - shown[p], dg = src[p + 1] - shown[p + 1], db = src[p + 2] - shown[p + 2];
+        if ((dr < 0 ? -dr : dr) <= fuzz && (dg < 0 ? -dg : dg) <= fuzz && (db < 0 ? -db : db) <= fuzz) mask[i] = 1;
+        else changed++;
+      }
+      if (changed === n) mask = null;
+    }
+    // 2) 색 고르기: 바뀐 곳의 색만 세어 그 장면에 맞는 색을 뽑는다(5·6·5비트).
+    let sample = src;
+    if (mask && changed) {
+      sample = new Uint8ClampedArray(changed * 4);
+      for (let i = 0, p = 0, q = 0; i < n; i++, p += 4) if (!mask[i]) {
+        sample[q++] = src[p]; sample[q++] = src[p + 1]; sample[q++] = src[p + 2]; sample[q++] = 255;
+      }
+    }
+    const limit = Math.max(2, mask ? settings.colors - 1 : settings.colors);
+    const palette = changed ? exports.quantize(sample, limit, { format: 'rgb565' }) : [[0, 0, 0]];
+    const pn = palette.length, tIndex = pn;
+    // 3) 색 번호 매기기(+ 점 섞기)
+    const index = new Uint8Array(n);
+    if (!cache) cache = new Int16Array(65536);
+    cache.fill(-1);
+    const spread = settings.dither ? (pn > 128 ? 9 : pn > 64 ? 15 : 26) : 0;
+    for (let y = 0, i = 0, p = 0; y < h; y++) {
+      for (let x = 0; x < w; x++, i++, p += 4) {
+        if (mask && mask[i]) { index[i] = tIndex; continue; }
+        let r = src[p], g = src[p + 1], b = src[p + 2];
+        if (spread) {
+          const t = ((BAYER[(y & 7) << 3 | (x & 7)] + .5) / 64 - .5) * spread;
+          r = r + t; g = g + t; b = b + t;
+          r = r < 0 ? 0 : r > 255 ? 255 : r | 0; g = g < 0 ? 0 : g > 255 ? 255 : g | 0; b = b < 0 ? 0 : b > 255 ? 255 : b | 0;
+        }
+        const key = (r >> 3) << 11 | (g >> 2) << 5 | (b >> 3);
+        let k = cache[key];
+        if (k < 0) {
+          const cr = (r & 248) | 4, cg = (g & 252) | 2, cb = (b & 248) | 4;
+          let best = Infinity; k = 0;
+          for (let c = 0; c < pn; c++) {
+            const e = palette[c], dr = cr - e[0], dg = cg - e[1], db = cb - e[2], dist = dr * dr + dg * dg + db * db;
+            if (dist < best) { best = dist; k = c; if (!dist) break; }
+          }
+          cache[key] = k;
+        }
+        index[i] = k;
+      }
+    }
+    if (settings.diff) {
+      if (!shown) shown = new Uint8ClampedArray(src);
+      else if (!mask) shown.set(src);
+      else for (let i = 0, p = 0; i < n; i++, p += 4) if (!mask[i]) { shown[p] = src[p]; shown[p + 1] = src[p + 1]; shown[p + 2] = src[p + 2]; }
+    }
+    if (mask) palette.push([0, 0, 0]);
     exactDuration += pending.delay;
     let ticks = Math.max(2, Math.round(exactDuration / 10) - emittedTicks);
     while (ticks > 0) {
       let part = Math.min(maxTicks, ticks);
       if (ticks - part === 1) part -= 1; // no 10 ms tail after splitting long holds
-      encoder.writeFrame(indexed, settings.width, settings.height, {
-        palette, delay: part * 10, repeat: settings.repeat, transparent: false, dispose: 1,
+      encoder.writeFrame(index, settings.width, settings.height, {
+        palette, delay: part * 10, repeat: settings.repeat, transparent: !!mask, transparentIndex: tIndex, dispose: 1,
         colorDepth: Math.max(2, Math.ceil(Math.log2(palette.length)))
       });
       outputCount++;
@@ -890,14 +958,14 @@ var src_default = GIFEncoder;
       if (message.op === 'start') {
         settings = message.settings;
         encoder = exports.GIFEncoder();
-        pending = null; accepted = 0; outputCount = 0; exactDuration = 0; emittedTicks = 0;
+        pending = null; accepted = 0; outputCount = 0; exactDuration = 0; emittedTicks = 0; shown = null;
         self.postMessage({ id: message.id, type: 'ready' });
       } else if (message.op === 'frame') {
         if (!encoder) throw new Error('인코더를 먼저 시작해 주세요.');
         if (accepted >= 600) throw new Error('최대 600프레임까지 만들 수 있어요.');
         const rgba = new Uint8ClampedArray(message.buffer);
         if (rgba.length !== settings.width * settings.height * 4) throw new Error('프레임 크기가 출력 크기와 달라요.');
-        const next = { rgba, delay: message.delay, hash: settings.dedupe ? hash(rgba) : 0 };
+        const next = { rgba, delay: message.delay, hash: settings.dedupe && !settings.fuzz ? hash(rgba) : 0 };
         if (pending && settings.dedupe && same(pending, next)) pending.delay += next.delay;
         else { flush(); pending = next; }
         accepted++;
@@ -909,7 +977,7 @@ var src_default = GIFEncoder;
         const bytes = encoder.bytes();
         self.postMessage({ id: message.id, type: 'done', buffer: bytes.buffer, frameCount: outputCount,
           sourceFrameCount: accepted, duration: emittedTicks * 10, width: settings.width, height: settings.height }, [bytes.buffer]);
-        encoder = null; pending = null;
+        encoder = null; pending = null; shown = null;
       }
     } catch (error) {
       self.postMessage({ id: message.id, type: 'error', message: error.message || String(error) });
@@ -925,7 +993,7 @@ var src_default = GIFEncoder;
       this.state = 'idle'; this.inFlight = false; this.signal = null; this.abortHandler = null;
     }
     report(value) { try { this.onProgress(value); } catch (_) {} }
-    async start({ width, height, colors = 128, repeat = 0, dedupe = true, total, signal } = {}) {
+    async start({ width, height, colors = 128, repeat = 0, dedupe = true, dither = false, diff = false, fuzz = 0, total, signal } = {}) {
       this.cancel();
       width = Number(width); height = Number(height); colors = Number(colors); repeat = Number(repeat);
       if (![width, height].every(x => Number.isInteger(x) && x >= 1 && x <= 1280))
@@ -955,6 +1023,7 @@ var src_default = GIFEncoder;
       this.state = 'starting';
       if (signal) { this.signal = signal; this.abortHandler = () => this.cancel(); signal.addEventListener('abort', this.abortHandler, { once: true }); }
       await this.request({ op: 'start', settings: { width, height, colors, repeat, dedupe: !!dedupe,
+        dither: !!dither, diff: !!diff, fuzz: Math.max(0, Math.min(32, Math.round(Number(fuzz) || 0))),
         total: Number.isInteger(total) && total >= 1 ? total : undefined } });
       this.state = 'active';
       this.report({ phase: 'encoding', done: 0, total });
