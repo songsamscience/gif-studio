@@ -1130,8 +1130,7 @@
 <table><thead><tr><th>할 일</th><th>웹판</th><th>설치판</th></tr></thead><tbody>
 <tr><td>화면·창 녹화</td><td>브라우저가 띄우는 창에서 고르기</td><td>앱 안에서 바로 고르기</td></tr>
 <tr><td>녹화 단축키</td><td>이 탭이 앞에 있을 때만</td><td>다른 창에서도 ${MOD}+Shift+R</td></tr>
-<tr><td>더 고운 GIF</td><td>한 번 훑어 색 고르기</td><td>두 번 훑어 색 고르기 + MP4 · WebP 함께 저장</td></tr>
-<tr><td>긴 녹화</td><td>60초 · 128 MB까지</td><td>디스크에 바로 쓰며 더 길게</td></tr></tbody></table>
+<tr><td>더 고운 GIF</td><td>한 번 훑어 색 고르기</td><td>두 번 훑어 색 고르기 + MP4 · WebP 함께 저장</td></tr></tbody></table>
 <h3>단축키</h3>
 <table><tbody><tr><td>파일 고르기</td><td>${MOD}+O</td></tr><tr><td>실행 취소 · 다시 실행</td><td>${MOD}+Z · ${MOD}+Shift+Z / ${MOD}+Y</td></tr><tr><td>만들고 저장 · 다시 저장</td><td>${MOD}+Enter · ${MOD}+S</td></tr><tr><td>재생 · 장면 옮겨 가기</td><td>Space · ← →</td></tr><tr><td>고른 장면 지우기</td><td>Delete</td></tr><tr><td>도구 고르기</td><td>1~9 · 화면 일부만 녹화는 0</td></tr><tr><td>도움말 · 도구 목록 접기 · 화면 밝기</td><td>F1 · [ · D</td></tr></tbody></table>
 <p>사진과 녹화는 저장되지 않아요. 창을 닫기 전에 결과를 저장해 주세요.</p>
