@@ -8,7 +8,7 @@
 <meta name="description" content="화면 녹화, 사진 여러 장, 영상 파일을 움직이는 GIF·MP4·WebP로 만드는 송쌤과학 모션랩. 파일은 내 기기에서만 처리해요.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2316773F'/%3E%3Cpath d='M12 12h14v14H12z M7 21V7h14 M17 16v6l5-3z' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <!--
-송쌤과학 모션랩 V2.0 (옛 이름: GIF 스튜디오) · 파일 하나로 된 웹 도구
+송쌤과학 모션랩 V2.0.1 (옛 이름: GIF 스튜디오) · 파일 하나로 된 웹 도구
 바깥 구성요소: GIF 인코더 gifenc 1.0.3 (MIT, Matt DesLauriers) — 고지 전문은 아래 인코더 스크립트 머리와 라이선스 폴더에 있습니다.
 글꼴: Paperlogy (SIL OFL 1.1) — 파일은 담지 않고 CDN에서 읽습니다. 읽지 못해도 기기 글꼴로 동작합니다.
 공용 디자인: songsam-ui.css · songsam-ui.js 2.1.0 (2026-12-26 가져옴)
@@ -18,12 +18,11 @@
 (function(){try{var s=localStorage;if(!s.getItem('gif.themeMoved')){var old=s.getItem('ss.theme');if((old==='dark'||old==='light')&&!s.getItem('ssw-theme'))s.setItem('ssw-theme',old);s.setItem('gif.themeMoved','1');}}catch(e){}})();
 </script>
 <style>
-/* 공통 폴더에서 2026-12-26에 가져옴. 이 사본은 고치지 말고 원본이 바뀌면 다시 가져온다. */
 /* ==========================================================================
    송쌤과학 자료 만들기 묶음 — songsam-ui.css  V2.1.0 (2026-12-26 · 도구 8종)
    기준 문서: 디자인기준_V2.0.md · 이름과 색의 출처: brand.json
    · 모든 클래스·변수는 ss- 접두사. 바깥 의존 없음(글꼴 파일만 내려받음).
-   · 테마: <html data-theme="light|dark">, 도구 색: data-ss-tool="image|pdf|audio|mic|video|gif|voice|prompt|suite|ytdl"
+   · 테마: <html data-theme="light|dark">, 도구 색: data-ss-tool="image|pdf|audio|mic|video|gif|voice|prompt|suite|ytdl|class|dbot|score|essay|sgb"
    · 단일 HTML에는 이 파일을 통째로 <style> 안에 붙여 넣는다.
    ========================================================================== */
 
@@ -71,6 +70,12 @@
 [data-ss-tool="voice"] {--ss-a-l:#A8247A;--ss-a-d:#F598CF}
 [data-ss-tool="prompt"]{--ss-a-l:#0A7480;--ss-a-d:#62D2DC}
 [data-ss-tool="ytdl"]  {--ss-a-l:#4A5578;--ss-a-d:#AEBBE6}
+/* 수업·평가 도구 (2.2.0) */
+[data-ss-tool="class"]{--ss-a-l:#1F6A4C;--ss-a-d:#8AD3AE}
+[data-ss-tool="dbot"]{--ss-a-l:#1F6485;--ss-a-d:#8FCBEA}
+[data-ss-tool="score"]{--ss-a-l:#3F4BC2;--ss-a-d:#AAB5FF}
+[data-ss-tool="essay"]{--ss-a-l:#A5421C;--ss-a-d:#FFB293}
+[data-ss-tool="sgb"]{--ss-a-l:#8E2C52;--ss-a-d:#F2A2BE}
 
 /* 밝은 화면(기본) — 무광 종이 + 먹 */
 :root,html[data-theme="light"]{
@@ -118,7 +123,7 @@ html[data-theme="dark"],html[data-theme="dark"] [data-ss-tool]{
 .ss-root,.ss-root *,.ss-root *::before,.ss-root *::after{box-sizing:border-box}
 html:has(> .ss-root),html.ss-root{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .ss-root{margin:0;background:var(--ss-s0);color:var(--ss-t1);accent-color:var(--ss-accent);
-  font:var(--ss-w-body) var(--ss-fs-body)/1.65 var(--ss-font);font-synthesis:none;letter-spacing:-.005em;
+  font:var(--ss-w-body) var(--ss-fs-body)/1.65 var(--ss-font);font-synthesis:none;letter-spacing:.022em;word-spacing:.05em;
   word-break:keep-all;overflow-wrap:break-word}
 html[data-theme="dark"] .ss-root{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
 .ss-root :where(h1,h2,h3,h4,p,ul,ol,figure){margin:0;padding:0}
@@ -139,19 +144,19 @@ html[data-theme="dark"] .ss-root{-webkit-font-smoothing:antialiased;-moz-osx-fon
 .ss-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 
 /* 3. 글자 — 굵기 대비가 중심 ------------------------------------------------- */
-.ss-t-hero{font-size:var(--ss-fs-hero);font-weight:var(--ss-w-thin);line-height:1.18;letter-spacing:-.04em}
+.ss-t-hero{font-size:var(--ss-fs-hero);font-weight:var(--ss-w-thin);line-height:1.3;letter-spacing:.005em}
 .ss-t-hero b,.ss-t-hero strong{font-weight:var(--ss-w-black)}
-.ss-t-display{font-size:var(--ss-fs-display);font-weight:var(--ss-w-title);line-height:1.22;letter-spacing:-.035em}
+.ss-t-display{font-size:var(--ss-fs-display);font-weight:var(--ss-w-title);line-height:1.45;letter-spacing:.012em}
 .ss-t-display .ss-thin,.ss-t-title .ss-thin{font-weight:var(--ss-w-thin)}
-.ss-t-title{font-size:var(--ss-fs-title);font-weight:var(--ss-w-title);line-height:1.28;letter-spacing:-.03em}
-.ss-t-head{font-size:var(--ss-fs-head);font-weight:var(--ss-w-strong);line-height:1.35;letter-spacing:-.02em}
-.ss-t-sub{font-size:var(--ss-fs-body);font-weight:var(--ss-w-strong);line-height:1.45;letter-spacing:-.01em}
+.ss-t-title{font-size:var(--ss-fs-title);font-weight:var(--ss-w-title);line-height:1.45;letter-spacing:.012em}
+.ss-t-head{font-size:var(--ss-fs-head);font-weight:var(--ss-w-strong);line-height:1.45;letter-spacing:.028em}
+.ss-t-sub{font-size:var(--ss-fs-body);font-weight:var(--ss-w-strong);line-height:1.55;letter-spacing:.028em}
 .ss-t-body{font-size:var(--ss-fs-body);font-weight:var(--ss-w-body);line-height:1.65;color:var(--ss-t2)}
-.ss-t-ui{font-size:var(--ss-fs-ui);font-weight:var(--ss-w-label);line-height:1.5;letter-spacing:.005em}
-.ss-t-cap{font-size:var(--ss-fs-cap);font-weight:var(--ss-w-label);line-height:1.5;letter-spacing:.01em;color:var(--ss-t2)}
+.ss-t-ui{font-size:var(--ss-fs-ui);font-weight:var(--ss-w-label);line-height:1.6;letter-spacing:.03em}
+.ss-t-cap{font-size:var(--ss-fs-cap);font-weight:var(--ss-w-label);line-height:1.6;letter-spacing:.03em;color:var(--ss-t2)}
 .ss-t-eyebrow{font-size:var(--ss-fs-cap);font-weight:var(--ss-w-title);line-height:1.4;letter-spacing:.04em;color:var(--ss-accent)}
 /* 큰 숫자 — 얇게(200). 32px 미만에서는 쓰지 않는다 */
-.ss-figure{font-size:40px;font-weight:var(--ss-w-hair);line-height:1;letter-spacing:-.04em;font-variant-numeric:tabular-nums;color:var(--ss-t2)}
+.ss-figure{font-size:40px;font-weight:var(--ss-w-hair);line-height:1;letter-spacing:0;font-variant-numeric:tabular-nums;color:var(--ss-t2)}
 .ss-figure--value{font-weight:var(--ss-w-black);color:var(--ss-t1)}
 .ss-figure small{font-size:.4em;font-weight:var(--ss-w-label);letter-spacing:0;margin-left:.2em;color:var(--ss-t2)}
 .ss-muted{color:var(--ss-t2)} .ss-accent-ink{color:var(--ss-accent)}
@@ -168,7 +173,7 @@ html[data-theme="dark"] .ss-root{-webkit-font-smoothing:antialiased;-moz-osx-fon
 .ss-brand{display:inline-flex;align-items:center;gap:var(--ss-2);flex:none}
 .ss-brand__chip{display:grid;place-items:center;width:27px;height:27px;border-radius:var(--ss-r-2);background:var(--ss-brand-pink);color:var(--ss-brand-ink)}
 .ss-brand__chip .ss-ico{width:16px;height:16px}
-.ss-brand__word{font-size:13px;font-weight:var(--ss-w-strong);letter-spacing:-.01em;color:var(--ss-t1);white-space:nowrap}
+.ss-brand__word{font-size:13px;font-weight:var(--ss-w-strong);letter-spacing:.028em;color:var(--ss-t1);white-space:nowrap}
 .ss-brand__ch{display:inline-flex;gap:0;align-items:center}
 .ss-ch{display:grid;place-items:center;width:34px;height:34px;border-radius:var(--ss-r-2);transition:background var(--ss-dur-fast)}
 .ss-ch:hover{background:var(--ss-s2)}
@@ -247,7 +252,7 @@ html[data-theme="dark"] .ss-ch--ig{color:#FF7DB8}
 /* 끌어 놓는 칸 · 빈 상태 */
 .ss-drop{display:grid;justify-items:center;align-content:center;gap:var(--ss-3);padding:var(--ss-8) var(--ss-5);border:2px dashed var(--ss-l2);border-radius:var(--ss-r-3);background:var(--ss-s1);text-align:center;transition:border-color var(--ss-dur-fast),background var(--ss-dur-fast)}
 .ss-drop[data-ss-over],.ss-drop:hover{border-color:var(--ss-accent);background:var(--ss-accent-soft)}
-.ss-drop__title{font-size:var(--ss-fs-title);font-weight:var(--ss-w-thin);letter-spacing:-.03em;line-height:1.3}
+.ss-drop__title{font-size:var(--ss-fs-title);font-weight:var(--ss-w-thin);letter-spacing:.012em;line-height:1.45}
 .ss-drop__title b{font-weight:var(--ss-w-title)}
 /* 진행 */
 .ss-progress{height:6px;border-radius:var(--ss-r-full);background:var(--ss-s2);overflow:hidden}
@@ -269,7 +274,7 @@ html[data-theme="dark"] .ss-ch--ig{color:#FF7DB8}
 /* 8. 머리 막대(한 줄) -------------------------------------------------------- */
 .ss-bar{display:flex;align-items:center;gap:var(--ss-3);height:var(--ss-bar-h);padding:0 var(--ss-4);background:var(--ss-s1);border-bottom:1px solid var(--ss-l1);min-width:0}
 .ss-bar__tool{display:inline-flex;align-items:center;gap:var(--ss-2);flex:none;min-width:0}
-.ss-bar__name{font-size:17px;font-weight:var(--ss-w-title);letter-spacing:-.03em;white-space:nowrap}
+.ss-bar__name{font-size:17px;font-weight:var(--ss-w-title);letter-spacing:.028em;white-space:nowrap}
 .ss-bar__ctx{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--ss-fs-ui);font-weight:var(--ss-w-body);color:var(--ss-t2)}
 .ss-bar__acts{display:flex;align-items:center;gap:var(--ss-2);flex:none;margin-left:auto}
 /* 휴대폰 맨 아래 브랜드 띠(≤36px) */
@@ -330,7 +335,7 @@ html[data-theme="dark"] .ss-ch--ig{color:#FF7DB8}
 .ss-toolcard{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px var(--ss-3);align-items:center;padding:var(--ss-4);border:1px solid var(--ss-l1);border-radius:var(--ss-r-3);background:var(--ss-s1);text-align:left;cursor:pointer;transition:border-color var(--ss-dur-fast),transform var(--ss-dur-fast) var(--ss-ease-out),box-shadow var(--ss-dur-fast)}
 .ss-toolcard:hover{border-color:var(--ss-accent);transform:translateY(-2px);box-shadow:var(--ss-shadow-2)}
 .ss-toolcard .ss-mark{grid-row:1/3}
-.ss-toolcard__name{font-size:var(--ss-fs-body);font-weight:var(--ss-w-strong);letter-spacing:-.015em;color:var(--ss-t1)}
+.ss-toolcard__name{font-size:var(--ss-fs-body);font-weight:var(--ss-w-strong);letter-spacing:.028em;color:var(--ss-t1)}
 .ss-toolcard__desc{font-size:var(--ss-fs-ui);font-weight:var(--ss-w-body);color:var(--ss-t2);line-height:1.45}
 .ss-toolcard>.ss-desk{position:absolute;top:10px;right:10px}
 
@@ -340,9 +345,9 @@ html[data-theme="dark"] .ss-ch--ig{color:#FF7DB8}
 .ss-index{display:grid;border-top:2px solid var(--ss-t1)}
 .ss-index__row{display:grid;grid-template-columns:46px 32px minmax(0,1fr) auto;align-items:center;gap:var(--ss-3);min-height:62px;padding:0 var(--ss-2);border:0;border-bottom:1px solid var(--ss-l1);background:transparent;text-align:left;cursor:pointer;transition:background var(--ss-dur-fast),padding var(--ss-dur-ui) var(--ss-ease-out)}
 .ss-index__row:hover{background:var(--ss-s1);padding-left:var(--ss-4)}
-.ss-index__no{font-size:30px;font-weight:var(--ss-w-hair);letter-spacing:-.04em;line-height:1;color:var(--ss-t2);font-variant-numeric:tabular-nums}
+.ss-index__no{font-size:30px;font-weight:var(--ss-w-hair);letter-spacing:0;line-height:1;color:var(--ss-t2);font-variant-numeric:tabular-nums}
 .ss-index__row:hover .ss-index__no{color:var(--ss-accent)}
-.ss-index__name{display:block;font-size:19px;font-weight:var(--ss-w-title);letter-spacing:-.03em;line-height:1.25;color:var(--ss-t1)}
+.ss-index__name{display:block;font-size:19px;font-weight:var(--ss-w-title);letter-spacing:.04em;line-height:1.35;color:var(--ss-t1)}
 .ss-index__desc{display:block;font-size:var(--ss-fs-ui);font-weight:var(--ss-w-body);color:var(--ss-t2);line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ss-index__kind{font-size:var(--ss-fs-cap);font-weight:var(--ss-w-strong);color:var(--ss-accent)}
 .ss-recent{display:grid;gap:2px}
@@ -444,10 +449,12 @@ html[data-theme="dark"] .ss-ch--ig{color:#FF7DB8}
   .ss-toolcard:hover,.ss-btn:active{transform:none}
 }
 @media print{.ss-brand__ch,.ss-strip,.ss-dock,.ss-rail,.ss-toasts,.ss-bar__acts{display:none!important}}
+/* 글자 간격 (2.3.0, 2026-12-26 사용자: "글씨 디자인이 너무 다닥다닥이야") — 굵은 글자일수록 더 벌린다 */
+.ss-t-hero b,.ss-t-title b,.ss-drop__title b{letter-spacing:.028em}
+.ss-btn,.ss-seg>button{letter-spacing:.03em}
 
 </style>
 <script>
-/* 공통 폴더에서 2026-12-26에 가져옴. 이 사본은 고치지 말고 원본이 바뀌면 다시 가져온다. */
 /* 송쌤과학 자료 만들기 묶음 — songsam-ui.js  V2.1.0 (2026-12-26 · 도구 8종)
  * 의존성 없음 · 일반 <script>로 동작(모듈 아님). <head>에서 불러오면 첫 칠 전에 테마를 맞춘다.
  * window.SongsamUI = { BRAND, tool(), icon(), theme, toast(), mount(), link, env }
@@ -475,6 +482,13 @@ html[data-theme="dark"] .ss-ch--ig{color:#FF7DB8}
       { id: 'gif', name: '송쌤과학 모션랩', short: 'GIF', tagline: '화면 녹화·사진 여러 장을 움직이는 GIF로' },
       { id: 'voice', name: '송쌤과학 보이스랩', short: '목소리', tagline: '글을 넣으면 AI 목소리가 읽어 주는 음원으로' },
       { id: 'prompt', name: '송쌤과학 프롬프트랩', short: '프롬프트', tagline: '가상실험실을 만들어 달라는 AI 요청 글 짜기' }
+    ],
+    work: [   /* 수업·평가 도구 (2.2.0) — 랩스테이션 목록에는 넣지 않는다 */
+      { id: 'class', name: '송쌤과학 교실도우미랩', short: '교실', tagline: '자리·모둠·뽑기·타이머를 한 화면에서' },
+      { id: 'dbot', name: '송쌤과학 디벗도우미랩', short: '디벗', tagline: '디벗 기기 업무를 순서대로' },
+      { id: 'score', name: '송쌤과학 스코어랩', short: '배점', tagline: '정기시험 배점과 정답 분포 맞추기' },
+      { id: 'essay', name: '송쌤과학 서논술평가랩', short: '서논술', tagline: '서·논술형 평가 계획부터 문항·채점기준까지' },
+      { id: 'sgb', name: '송쌤과학 만능생기부랩', short: '생기부', tagline: '생기부 문구를 쓰는 AI 지침 만들기와 글자수 검사' }
     ]
   };
   var ICONS = {
@@ -490,6 +504,11 @@ html[data-theme="dark"] .ss-ch--ig{color:#FF7DB8}
     stop: 'M6 6h12v12H6z',
     chevron: 'M9 6l6 6-6 6',
     prompt: 'M5 5h14v10h-8l-4 4v-4H5z M9 9h6 M9 12h4',
+    class: 'M3 5h18v11H3z M9 20l3-4 3 4 M7 9h6 M7 12h4',
+    dbot: 'M6 3h12v18H6z M11 18h2',
+    score: 'M3 20h18 M6 20v-8 M11 20V5 M16 20v-6 M20 9l-3-3 M17 9l3-3',
+    essay: 'M4 20l1-4L16.5 4.5l3 3L8 19z M14 7l3 3 M12 20h8',
+    sgb: 'M5 4h12a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2z M12 8.5a1.8 1.8 0 1 0 .01 0 M8.5 15.5a3.5 3.5 0 0 1 7 0',
     download: 'M12 4v11 M7.5 11l4.5 4.5 4.5-4.5 M5 20h14',
     flask: 'M9 3h6 M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3 M7.5 15h9',
     sun: 'M12 8a4 4 0 1 0 0 8a4 4 0 0 0 0-8z M12 2v2 M12 20v2 M2 12h2 M20 12h2 M5 5l1.4 1.4 M17.6 17.6L19 19 M19 5l-1.4 1.4 M6.4 17.6L5 19',
@@ -520,6 +539,7 @@ html[data-theme="dark"] .ss-ch--ig{color:#FF7DB8}
   }
   function tool(id) {
     for (var i = 0; i < BRAND.tools.length; i++) if (BRAND.tools[i].id === id) return BRAND.tools[i];
+    for (i = 0; i < BRAND.work.length; i++) if (BRAND.work[i].id === id) return BRAND.work[i];
     return null;
   }
   function brandHTML() {
@@ -690,12 +710,20 @@ html[data-theme="dark"] .ss-ch--ig{color:#FF7DB8}
   });
   if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', function () { mount(); }); else mount();
 
-  var SongsamUI = w.SongsamUI = { version: '2.1.0', BRAND: BRAND, ICONS: ICONS, env: env, urls: {}, tool: tool, icon: icon, theme: theme, toast: toast, mount: mount, link: link };
+  var SongsamUI = w.SongsamUI = { version: '2.3.0', BRAND: BRAND, ICONS: ICONS, env: env, urls: {}, tool: tool, icon: icon, theme: theme, toast: toast, mount: mount, link: link };
 })(window, document);
 
 </script>
 <style>
 /* 송쌤과학 모션랩 — 도구 고유 화면. 색·글꼴·간격은 songsam-ui.css의 --ss-* 토큰만 쓴다. */
+/* 글자와 칸 사이를 넉넉하게(2026-12-26 사용자: "글씨 디자인이 너무 다닥다닥이야"). 자간은 공용 2.3.0에 있고, 여기는 메뉴·단추 안쪽과 두 줄 글 사이 */
+@media (min-width:1181px){:root{--ss-rail-w:220px;--ss-panel-w:312px}}
+@media (min-width:861px) and (max-width:1180px){:root{--ss-rail-w:196px;--ss-panel-w:284px}}
+.ss-rail__group{gap:4px} .ss-rail__item{gap:14px;min-height:42px} .ss-rail__label{padding-bottom:6px}
+.ss-btn:where(:not(.ss-btn--icon)){padding-inline:18px} .ss-btn--lg{padding-inline:26px}
+.ss-seg>button,.ss-chip{padding-inline:14px}
+.ss-tile,.ss-field{gap:7px} .ss-toolcard{row-gap:5px}
+.ss-t-title,.ss-t-display{letter-spacing:.028em} :is(.ss-t-title,.ss-t-display) .ss-thin{letter-spacing:.01em}
 .ml-skip{position:fixed;left:8px;top:-64px;z-index:1000;padding:8px 12px;border-radius:var(--ss-r-2);background:var(--ss-t1);color:var(--ss-s0);font-size:13px;font-weight:700}
 .ml-skip:focus{top:8px}
 .ss-bar__name{margin:0}
@@ -706,6 +734,9 @@ html[data-theme="dark"] .ss-ch--ig{color:#FF7DB8}
 .ml-link{border:0;padding:0;background:none;color:var(--ss-accent);font-weight:700;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .ss-rail__foot p{margin:0}
 .ss-rail__foot b{font-weight:700;color:var(--ss-t1)}
+/* 「달라진 점」: 넓은 화면은 머리 막대, 좁은 화면과 껍데기 안에서는 도구 목록 아래 */
+.ml-news{display:none;margin-bottom:var(--ss-2)} .ss-embed .ml-news{display:block}
+.ml-news .ssn-btn{margin-left:-10px} .ml-news .ssn-w{display:inline}
 .ml-railacts{display:none;flex-wrap:wrap;gap:var(--ss-2);margin-bottom:var(--ss-3)}
 
 /* 도구 목록을 접었을 때([ 키): 목록은 「도구」 단추로 여는 서랍이 된다 */
@@ -721,32 +752,32 @@ html[data-theme="dark"] .ss-ch--ig{color:#FF7DB8}
 .ml-group{display:grid;gap:var(--ss-3)}
 .ml-group__title{font-size:13px;font-weight:700;color:var(--ss-t1)}
 .ml-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--ss-2)}
-.ml-two>.ss-btn,.ml-set .ss-btn--block{padding:0 var(--ss-2);white-space:normal;line-height:1.3;text-align:center}
+.ml-two>.ss-btn,.ml-set .ss-btn--block{padding:0 10px;white-space:normal;line-height:1.3;text-align:center}
 .ml-set .ss-seg{display:flex}
-.ml-set .ss-seg>button{flex:1;padding:0 var(--ss-2)}
-.ml-set .ss-tile{min-height:56px;padding:var(--ss-2) var(--ss-3)}
+.ml-set .ss-seg>button{flex:1;padding:0 10px}
+.ml-set .ss-tile{min-height:60px;padding:10px 14px} .ml-set .ss-tiles--3>.ss-tile{padding:10px 8px}
 .ml-meta{display:flex;justify-content:space-between;gap:var(--ss-3);font-size:13px;color:var(--ss-t2)}
 .ml-meta strong{font-weight:700;color:var(--ss-t1);font-variant-numeric:tabular-nums;text-align:right}
 .ml-check{display:flex;align-items:center;gap:var(--ss-2);min-height:32px;font-size:13px;font-weight:500;color:var(--ss-t1);cursor:pointer}
 .ml-check input{width:18px;height:18px;flex:none}
 .ml-color{padding:4px;cursor:pointer}
-.ml-status{display:grid;gap:2px;padding:var(--ss-3) var(--ss-4);border-radius:var(--ss-r-2);background:var(--ss-s2)}
+.ml-status{display:grid;gap:5px;padding:var(--ss-3) var(--ss-4);border-radius:var(--ss-r-2);background:var(--ss-s2)}
 .ml-status__kind{font-size:12px;font-weight:700;color:var(--ss-t2)}
 .ml-status strong{font-size:15px;font-weight:700;line-height:1.45}
 .ml-status__time{font-size:13px;color:var(--ss-t2);font-variant-numeric:tabular-nums}
 .ml-status[data-live="rec"]{box-shadow:inset 3px 0 0 var(--ss-danger)}
 .ml-status[data-live="rec"] .ml-status__kind{color:var(--ss-danger)}
 .ml-steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:0;padding:0;list-style:none}
-.ml-step{display:grid;gap:2px;justify-items:center;padding:var(--ss-2) 2px;border-radius:var(--ss-r-2);background:var(--ss-s2);color:var(--ss-t2);font-size:12px;font-weight:500;line-height:1.3;text-align:center}
+.ml-step{display:grid;gap:5px;justify-items:center;padding:10px 2px;border-radius:var(--ss-r-2);background:var(--ss-s2);color:var(--ss-t2);font-size:12px;font-weight:500;line-height:1.3;text-align:center}
 .ml-step b{font-size:13px;font-weight:800}
 .ml-step.is-active{background:var(--ss-accent-soft);color:var(--ss-accent);font-weight:700;box-shadow:inset 0 0 0 1px var(--ss-accent-line)}
 .ml-step.is-done{color:var(--ss-t1)}
 .ml-source{font-size:12px;font-weight:500;color:var(--ss-t2)}
 .ml-source strong{font-weight:700;color:var(--ss-t1)}
-.ml-annos{display:grid;gap:2px}
+.ml-annos{display:grid;gap:4px}
 .ml-anno{display:flex;align-items:center;gap:var(--ss-2);min-height:36px;font-size:13px;color:var(--ss-t1)}
 .ml-anno>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ml-anno .ss-btn{min-height:32px;padding:0 var(--ss-2)}
+.ml-anno .ss-btn{min-height:32px;padding:0 10px}
 .ml-set [data-ss-desktop]{min-height:40px;cursor:pointer}
 
 /* 설정 칸 아래에 붙는 다음 할 일 단추. 진한 주 단추는 머리 막대의 「저장」 하나뿐이라, 여기는 옅은 도구 색으로 둔다. */
@@ -769,7 +800,7 @@ html[data-theme="dark"] .ss-ch--ig{color:#FF7DB8}
 .ml-region.passive{pointer-events:none}
 .ml-region__box{position:absolute;border:2px solid #fff;box-shadow:0 0 0 1px #17181c,0 0 0 9999px rgba(17,18,21,.5);pointer-events:none}
 .ml-starts{justify-content:center}
-.ml-preview{flex:none;display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px var(--ss-4);align-items:end;margin:0 var(--ss-4) var(--ss-3);padding:var(--ss-3);border:1px solid var(--ss-l1);border-radius:var(--ss-r-2);background:var(--ss-s1)}
+.ml-preview{flex:none;display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px var(--ss-4);align-items:end;margin:0 var(--ss-4) var(--ss-3);padding:var(--ss-3);border:1px solid var(--ss-l1);border-radius:var(--ss-r-2);background:var(--ss-s1)}
 .ml-preview canvas{grid-row:1/3;grid-column:1;align-self:center;max-width:min(240px,42vw);max-height:104px;border:1px solid var(--ss-l1);border-radius:4px}
 .ml-preview .ss-row{grid-column:2;flex-wrap:wrap;justify-content:flex-start}
 .ml-preview .ss-help{grid-column:2;align-self:start}
@@ -780,7 +811,7 @@ html[data-theme="dark"] .ss-ch--ig{color:#FF7DB8}
 .ml-result__view{display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);place-items:center;min-height:120px;overflow:hidden}
 .ml-result__view img,.ml-result__view video{max-width:100%;max-height:100%;object-fit:contain;background:#fff;box-shadow:var(--ss-shadow-2)}
 .ml-result__info{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:var(--ss-3) var(--ss-5)}
-.ml-result__text{display:grid;gap:4px;min-width:0}
+.ml-result__text{display:grid;gap:7px;min-width:0}
 .ml-result__text .ss-figure{font-size:32px}
 .ml-result__name{font-size:13px;font-weight:500;color:var(--ss-t2);overflow-wrap:anywhere}
 
@@ -791,7 +822,7 @@ html[data-theme="dark"] .ss-ch--ig{color:#FF7DB8}
 .ml-tl__sum{color:var(--ss-t1);font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap}
 .ml-tl__tip{margin-left:auto;font-size:12px}
 .ml-strip{display:flex;align-items:flex-start;gap:6px;min-height:94px;padding:0 var(--ss-3) var(--ss-3);overflow-x:auto;overscroll-behavior-x:contain}
-.ml-frame{flex:none;display:grid;gap:2px;width:104px;padding:3px;border:1px solid var(--ss-l1);border-radius:var(--ss-r-2);background:var(--ss-s1);color:var(--ss-t2);font-size:12px;font-weight:500;line-height:1.5;text-align:left;cursor:pointer}
+.ml-frame{flex:none;display:grid;gap:4px;width:104px;padding:3px;border:1px solid var(--ss-l1);border-radius:var(--ss-r-2);background:var(--ss-s1);color:var(--ss-t2);font-size:12px;font-weight:500;line-height:1.5;text-align:left;cursor:pointer}
 .ml-frame img{width:96px;height:54px;object-fit:cover;border-radius:6px;background:var(--ss-s2);pointer-events:none}
 .ml-frame span{padding:0 4px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .ml-frame:hover{border-color:var(--ss-l2)}
@@ -817,6 +848,7 @@ html[data-theme="dark"] .ss-ch--ig{color:#FF7DB8}
 @media (max-width:860px){
   .ml-railbtn{display:inline-flex}
   .ml-railacts{display:flex}
+  .ml-news{display:block}
   .ml-hide-narrow{display:none}
   .ss-bar__acts{gap:6px}
   #makeGif{padding:0 var(--ss-3)}
@@ -843,6 +875,7 @@ html[data-theme="dark"] .ss-ch--ig{color:#FF7DB8}
   <span data-ss-brand data-ss-standalone></span>
   <span class="ss-vr" data-ss-standalone aria-hidden="true"></span>
   <span class="ss-bar__tool" data-ss-standalone><span class="ss-mark ss-mark--sm" data-ss-icon="gif"></span><h1 class="ss-bar__name" data-ml-name>모션랩</h1></span>
+  <button type="button" class="ss-only-wide" data-ss-news data-ss-standalone></button>
   <button type="button" id="railToggle" class="ss-btn ss-btn--icon ml-railbtn" data-ss-toggle="rail" data-ss-icon="tools" aria-label="도구 고르기" title="도구 고르기"></button>
   <span class="ss-bar__ctx" id="barCtx" aria-live="polite"></span>
   <span class="ss-bar__acts">
@@ -881,6 +914,7 @@ html[data-theme="dark"] .ss-ch--ig{color:#FF7DB8}
     <button type="button" class="ss-btn ss-btn--icon" data-proxy="helpButton" data-ss-icon="help" aria-label="도움말"></button>
     <button type="button" class="ss-btn" data-proxy="sendButton"><span data-ss-icon="send"></span>보내기</button>
    </div>
+   <div class="ml-news"><button type="button" data-ss-news></button></div>
    <p><b>파일은 내 기기에만 있어요.</b><br>창을 닫기 전에 저장해 주세요.</p>
   </div>
  </nav>
@@ -936,7 +970,7 @@ html[data-theme="dark"] .ss-ch--ig{color:#FF7DB8}
    </div>
    <div id="timeline" class="ml-strip" role="group" aria-label="장면 목록"></div>
   </section>
-  <p class="ss-stage__foot" data-ss-standalone>© 2026 송쌤과학 · 모션랩 V2.0</p>
+  <p class="ss-stage__foot" data-ss-standalone>© 2026 송쌤과학 · 모션랩 V2.0.1</p>
  </main>
 </div>
 <footer class="ss-strip" data-ss-brand data-ss-standalone></footer>
@@ -954,6 +988,77 @@ html[data-theme="dark"] .ss-ch--ig{color:#FF7DB8}
  <div class="ss-dialog__foot"><button type="button" id="cancelTask" class="ss-btn">그만두기</button></div>
 </dialog>
 <input id="imageInput" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/apng,video/mp4,video/webm,video/quicktime,.mov,.m4v" multiple hidden>
+<script>
+/* 송쌤과학 「달라진 점」 안내 1.1.0 (2026-12-26) — 어느 랩에나 이 파일 하나만 넣으면 된다. 스타일도 들어 있다.
+ * 1) 단추 자리:  <button type="button" data-ss-news></button>   (판 번호가 저절로 적히고, 새 판이면 점이 붙는다)
+ * 2) 내용:       SongsamNews.init({ id:'pdf', name:'송쌤과학 PDF랩', versions:[ {v:'2.1.0', d:'2026-12-26', t:'한 줄 제목', items:[['새로','…'],['바뀜','…'],['고침','…']]}, … ] })
+ *    맨 앞이 지금 판이다. 화면에 쓰는 판 번호도 SongsamNews.version에서 읽어 두 곳에 적지 않는다.
+ * 3) 단추 없이 열기: SongsamNews.open()   (React 앱은 이것만 불러도 된다)
+ * 글 규칙: 판마다 네 줄까지, 한 줄 40자 안쪽, 해요체. 코드·파일·저장소 이야기는 적지 않는다. */
+(function (w, d) {
+  'use strict';
+  var C = null, dlg = null, back = null, KIND = { '새로': 'n', '바뀜': 'c', '고침': 'f' };
+  var css = '.ssn-btn{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 10px;border:0;border-radius:999px;background:transparent;color:var(--ss-t2,#43464D);font:500 12px/1 var(--ss-font,inherit);letter-spacing:.03em;font-variant-numeric:tabular-nums;white-space:nowrap;cursor:pointer}' +
+    '.ssn-btn:hover{background:var(--ss-s2,#ECECE7);color:var(--ss-t1,#17181C)}.ssn-btn:focus-visible,.ssn-x:focus-visible,.ssn summary:focus-visible{outline:2px solid var(--ss-accent,#17181C);outline-offset:2px}' +
+    '.ssn-btn[data-new]::after{content:"";width:7px;height:7px;border-radius:50%;background:var(--ss-accent,#1C5FCC)}@media(pointer:coarse){.ssn-btn{min-height:44px}.ssn-x{width:44px;height:44px}}' +
+    '.ssn{box-sizing:border-box;width:min(560px,calc(100vw - 24px));max-height:min(680px,calc(100dvh - 40px));padding:0;border:1px solid var(--ss-l1,#E1E1DB);border-radius:20px;background:var(--ss-s1,#fff);color:var(--ss-t1,#17181C);font-family:var(--ss-font,inherit);word-break:keep-all;overflow:hidden;box-shadow:0 24px 56px -16px rgb(0 0 0/.35)}' +
+    '.ssn:not([open]){display:none}.ssn[open]{display:flex;flex-direction:column}.ssn::backdrop{background:var(--ss-scrim,#17181C73)}.ssn *{box-sizing:border-box}' +
+    '.ssn-h{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:24px 24px 16px}.ssn-h h2{margin:0;font-size:24px;line-height:1.28;font-weight:300;letter-spacing:.01em}.ssn-h h2 b{font-weight:800}.ssn-h p{margin:4px 0 0;font-size:13px;color:var(--ss-t2,#43464D)}' +
+    '.ssn-x{flex:none;width:40px;height:40px;margin:-6px -8px 0 0;border:0;border-radius:10px;background:transparent;color:inherit;cursor:pointer}.ssn-x:hover{background:var(--ss-s2,#ECECE7)}.ssn-x svg{display:block;margin:auto;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round}' +
+    '.ssn-b{overflow:auto;overscroll-behavior:contain;margin:0 24px 24px;border-top:2px solid var(--ss-t1,#17181C)}.ssn-v{display:grid;grid-template-columns:92px minmax(0,1fr);gap:4px 16px;padding:16px 0;border-bottom:1px solid var(--ss-l1,#E1E1DB)}.ssn-b>.ssn-v:last-child,.ssn details .ssn-v:last-child{border-bottom:0}' +
+    '.ssn-no{font-size:22px;font-weight:200;line-height:1.2;letter-spacing:.01em;font-variant-numeric:tabular-nums}.ssn-v[data-now] .ssn-no{font-weight:800;color:var(--ss-accent,#17181C)}.ssn-d{margin-top:4px;font-size:12px;color:var(--ss-t2,#43464D);font-variant-numeric:tabular-nums}' +
+    '.ssn-v h3{margin:2px 0 8px;font-size:15px;font-weight:700;line-height:1.45;letter-spacing:.02em}.ssn-v ul{margin:0;padding:0;list-style:none}.ssn-v li{display:grid;grid-template-columns:34px minmax(0,1fr);gap:8px;padding:2px 0;font-size:13px;line-height:1.6;color:var(--ss-t2,#43464D)}.ssn-k{font-weight:700;color:var(--ss-t1,#17181C)}.ssn-k--n{color:var(--ss-accent,#17181C)}' +
+    '.ssn summary{padding:14px 0;font-size:13px;font-weight:700;cursor:pointer}@media(max-width:640px){.ssn-w{display:none}}@media(max-width:480px){.ssn-h{padding:20px 18px 14px}.ssn-b{margin:0 18px 18px}.ssn-v{grid-template-columns:minmax(0,1fr)}.ssn-v>div:first-child{display:flex;align-items:baseline;gap:8px}.ssn-d{margin:0}}';
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function date(s) { var m = /^(\d{4})-(\d\d)-(\d\d)/.exec(s || ''); return m ? m[1] + '.' + +m[2] + '.' + +m[3] + '.' : esc(s); }
+  function mem(v) { try { var k = 'ss-news-' + C.id; if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
+  function block(x, i) {
+    return '<section class="ssn-v"' + (i === 0 ? ' data-now' : '') + '><div><div class="ssn-no">' + esc(x.v) + '</div><div class="ssn-d">' + date(x.d) + '</div></div><div><h3>' + esc(x.t) + '</h3><ul>' +
+      (x.items || []).map(function (n) { return '<li><span class="ssn-k ssn-k--' + (KIND[n[0]] || 'c') + '">' + esc(n[0]) + '</span><span>' + esc(n[1]) + '</span></li>'; }).join('') + '</ul></div></section>';
+  }
+  function style() { if (d.getElementById('ssn-css')) return; var s = d.createElement('style'); s.id = 'ssn-css'; s.textContent = css; d.head.appendChild(s); }
+  function paint() {
+    if (!C) return; var fresh = mem() !== C.versions[0].v;
+    d.querySelectorAll('[data-ss-news]').forEach(function (b) {
+      b.classList.add('ssn-btn'); b.innerHTML = '<span class="ssn-w">달라진 점</span>v' + esc(C.versions[0].v); b.title = '달라진 점 보기';
+      b.setAttribute('aria-label', '달라진 점 보기, 지금 버전 ' + C.versions[0].v + (fresh ? ', 새 소식 있음' : '')); b.toggleAttribute('data-new', fresh);
+    });
+  }
+  function open() {
+    if (!C) return; style(); back = d.activeElement;
+    if (!dlg) {
+      dlg = d.createElement('dialog'); dlg.className = 'ssn'; dlg.setAttribute('aria-labelledby', 'ssn-title');
+      dlg.addEventListener('click', function (e) { if (e.target === dlg || e.target.closest('.ssn-x')) dlg.close(); });
+      dlg.addEventListener('close', function () { if (back && back.focus) back.focus(); }); d.body.appendChild(dlg);
+    }
+    var V = C.versions, old = V.slice(3);
+    dlg.innerHTML = '<header class="ssn-h"><div><h2 id="ssn-title">무엇이 <b>달라졌나요</b></h2><p>' + esc(C.name) + '</p></div><button type="button" class="ssn-x" aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header><div class="ssn-b" tabindex="-1">' +
+      V.slice(0, 3).map(block).join('') + (old.length ? '<details><summary>이전 버전 ' + old.length + '개 더 보기</summary>' + old.map(function (x) { return block(x, 9); }).join('') + '</details>' : '') + '</div>';
+    if (!dlg.open) { if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', ''); }
+    mem(V[0].v); paint();
+  }
+  d.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-ss-news]'); if (b) { e.preventDefault(); open(); } });
+  w.SongsamNews = { version: null, open: open, paint: paint, init: function (c) {
+    if (!c || !c.versions || !c.versions.length) return; C = c; w.SongsamNews.version = c.versions[0].v; style();
+    paint(); if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', paint);
+  } };
+})(window, document);
+
+</script>
+<script>
+/* 달라진 점. 맨 앞이 지금 버전이고, 화면의 버전 번호도 여기서 읽는다(build.py 가 2.0.1 자리에 넣는다. 근거: 저장소 기록) */
+(function (w) {
+  /* 안내 창이 열려 있는 동안 도구 단축키가 뒤에서 움직이지 않게 한다(Esc로 닫기는 그대로 된다) */
+  w.addEventListener('keydown', function (e) { if (document.querySelector('dialog.ssn[open]')) e.stopImmediatePropagation(); }, true);
+  w.SongsamNews.init({ id: 'gif', name: '송쌤과학 모션랩', versions: [
+    { v: '2.0.1', d: '2026-12-26', t: '달라진 점을 바로 볼 수 있어요', items: [['새로', '무엇이 바뀌었는지 이 창에서 알려 줘요'], ['바뀜', '글자 사이를 넓혀 읽기 편해졌어요'], ['바뀜', '녹화 단축키가 Ctrl(⌘)+Shift+G로 바뀌었어요']] },
+    { v: '2.0', d: '2026-12-26', t: '이름과 화면을 새로 바꿨어요', items: [['바뀜', '「GIF 스튜디오」의 새 이름은 「모션랩」이에요'], ['새로', '영상 파일과 움직이는 GIF도 넣을 수 있어요'], ['새로', 'GIF 말고 MP4·WebP로도 저장해요'], ['새로', '용량을 정하면 그 안으로 알아서 줄여요']] },
+    { v: '11월', d: '2026-11-05', t: '자잘한 문제를 고쳤어요', items: [['고침', '장면을 끌어 순서를 바꿀 때 생기던 문제'], ['고침', '녹화를 그만둘 때와 크기를 적을 때 생기던 문제']] },
+    { v: '1.0', d: '2026-10-10', t: '처음 문을 열었어요', items: [['새로', '사진 여러 장과 화면 녹화로 GIF를 만들어요'], ['새로', '화면에서 고른 곳만 녹화할 수 있어요']] }
+  ] });
+})(window);
+
+</script>
 <script>
 /*
 The MIT License (MIT)
@@ -2902,11 +3007,11 @@ var src_default = GIFEncoder;
 
 </script>
 <script>
-/* 송쌤과학 모션랩 V2.0 — 화면 본체: 장면 편집 · 화면 녹화 · 저장(GIF · MP4 · WebP) · 보내기/받기
+/* 송쌤과학 모션랩 V2.0.1 — 화면 본체: 장면 편집 · 화면 녹화 · 저장(GIF · MP4 · WebP) · 보내기/받기
    이 프로젝트용으로 쓴 코드입니다. */
 (() => {
   'use strict';
-  const VERSION = '2.0';
+  const VERSION = '2.0.1';
   const UI = window.SongsamUI, link = UI.link, host = window.songsamHost || null, Media = window.MotionMedia;
   /* 도구 안에서만 쓰는 아이콘(직접 그린 선 그림) */
   Object.assign(UI.ICONS, {
@@ -3954,10 +4059,10 @@ var src_default = GIFEncoder;
   const hotkeyOn = () => { try { return localStorage.getItem('gif.hotkey') === '1'; } catch { return false; } };
   async function toggleHotkey(force) {
     if (!host?.capture?.hotkey || !host.has?.('capture.hotkey')) return;
-    const on = force ?? !hotkeyOn(), done = await host.capture.hotkey('motion-record', on ? 'CommandOrControl+Shift+R' : null);
+    const on = force ?? !hotkeyOn(), done = await host.capture.hotkey('motion-record', on ? 'CommandOrControl+Shift+G' : null);
     if (!done.ok) { UI.toast(done.message || '단축키를 정하지 못했어요.', {type: 'error'}); return; }
     try { localStorage.setItem('gif.hotkey', on ? '1' : '0'); } catch {}
-    if (force === undefined) { renderSettings(); toast(on ? `어느 창에서나 ${MOD}+Shift+R로 녹화를 시작하고 멈춰요.` : '녹화 단축키를 껐어요.'); }
+    if (force === undefined) { renderSettings(); toast(on ? `어느 창에서나 ${MOD}+Shift+G로 녹화를 시작하고 멈춰요.` : '녹화 단축키를 껐어요.'); }
   }
   link.on('ss:hotkey', payload => {
     if (!payload || payload.name !== 'motion-record' || busy) return;
@@ -4033,7 +4138,7 @@ var src_default = GIFEncoder;
 <h3>웹판과 설치판</h3>
 <table><thead><tr><th>할 일</th><th>웹판</th><th>설치판</th></tr></thead><tbody>
 <tr><td>화면·창 녹화</td><td>브라우저가 띄우는 창에서 고르기</td><td>앱 안에서 바로 고르기</td></tr>
-<tr><td>녹화 단축키</td><td>이 탭이 앞에 있을 때만</td><td>다른 창에서도 ${MOD}+Shift+R</td></tr>
+<tr><td>녹화 단축키</td><td>이 탭이 앞에 있을 때만</td><td>다른 창에서도 ${MOD}+Shift+G</td></tr>
 <tr><td>더 고운 GIF</td><td>한 번 훑어 색 고르기</td><td>두 번 훑어 색 고르기 + MP4 · WebP 함께 저장</td></tr></tbody></table>
 <h3>단축키</h3>
 <table><tbody><tr><td>파일 고르기</td><td>${MOD}+O</td></tr><tr><td>실행 취소 · 다시 실행</td><td>${MOD}+Z · ${MOD}+Shift+Z / ${MOD}+Y</td></tr><tr><td>만들고 저장 · 다시 저장</td><td>${MOD}+Enter · ${MOD}+S</td></tr><tr><td>재생 · 장면 옮겨 가기</td><td>Space · ← →</td></tr><tr><td>고른 장면 지우기</td><td>Delete</td></tr><tr><td>도구 고르기</td><td>1~9 · 화면 일부만 녹화는 0</td></tr><tr><td>도움말 · 도구 목록 접기 · 화면 밝기</td><td>F1 · [ · D</td></tr></tbody></table>
