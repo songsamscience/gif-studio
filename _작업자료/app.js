@@ -43,7 +43,7 @@
     images: '사진 여러 장이나 영상 파일을 넣어 움직이는 자료로 만들어요.',
     record: '고른 화면이나 프로그램 창을 짧게 녹화해요.',
     tab: '열어 둔 실험 사이트의 탭을 골라 녹화해요.',
-    snapshot: '공유한 화면에서 필요한 순간만 한 장씩 담아요.',
+    snapshot: '공유한 화면의 필요한 곳을 한 장씩 담아요.',
     frames: '쓸 장면만 남기고 순서를 바꿔요.',
     playback: '중요한 장면은 오래 보여 주고, 전체 빠르기를 맞춰요.',
     crop: '필요한 곳만 남기고 크기를 맞춰요.',
@@ -83,6 +83,7 @@
   let captureState = {state: 'idle', mode: 'record', elapsed: 0, maxSeconds: 15}, recording = null;
   let recordSettings = {countdown: 3, maxSeconds: 15}, extractSettings = {start: 0, end: 0};
   let captureRegion = {x: 0, y: 0, w: 1, h: 1}, recordingRegion = null, regionPointer = null;
+  let direct = null;   // 설치판에서 「화면에서 바로 고르기」를 하는 중인지
   let regionConfirmed = false, confirmedRegion = null, confirmedSourceSize = null, regionPreviewRequest = null;
   let overlayDraft = null, pointerDraft = null, sizeLock = true, targetCustom = false, linkReady = false, lastTitleKey = '';
   const annoForm = {kind: 'text', scope: 'current', text: '', color: '#17181c', textSize: 32, lineSize: 4, x: null, y: null, w: null, h: null};
@@ -215,7 +216,8 @@
     $('toolTitle').textContent = names[tool]; $('toolDescription').textContent = descriptions[tool];
     $('stageGuidance').textContent = tool === 'crop' ? '남길 곳을 끌어서 고르거나 숫자로 정해 주세요.'
       : tool === 'annotate' ? (annoForm.kind === 'text' ? '글자를 놓을 자리를 눌러 주세요.' : '표시할 곳을 끌어서 그려 주세요.')
-      : tool === 'region' ? '공유한 화면에서 녹화할 곳을 끌어서 고른 뒤 「이곳으로 정하기」를 눌러 주세요.'
+      : tool === 'region' && !direct && !(nearCapture() && !captureActive()) ? '공유한 화면에서 녹화할 곳을 끌어서 고른 뒤 「이곳으로 정하기」를 눌러 주세요.'
+      : tool === 'snapshot' && captureState.state === 'snapshot' ? '찍을 곳을 끌어서 골라 주세요. 고르지 않으면 화면 전체를 찍어요.'
       : count() ? '' : '사진·영상을 끌어 놓거나 붙여 넣어 보세요.';
     const off = !count() || locked(), sel = selectedFrames(), o = state.out, c = cropPixels(), cap = captureActive();
     let html = '', foot = '';
@@ -232,24 +234,28 @@
     }
     if (['record', 'tab', 'region', 'snapshot'].includes(tool)) {
       const snap = tool === 'snapshot', regionMode = tool === 'region', supported = snap ? captureSupported : recordSupported, s = captureState.state;
-      const clip = recording && !recording.fromFile && !cap;
-      html += hint(regionMode ? '먼저 공유할 화면·창·탭을 고르고, 미리보기에서 녹화할 곳을 네모로 정해요.'
-        : snap ? '공유한 화면의 지금 모습을 한 장씩 장면으로 넣어요.'
+      const clip = !snap && recording && !recording.fromFile && !cap;
+      const near = nearCapture() && (regionMode || snap), nearIdle = near && !cap && !clip;
+      html += hint(nearIdle ? `단추를 누르면 이 창이 잠깐 숨어요. 그때 화면 위에서 ${snap ? '찍을' : '녹화할'} 곳을 바로 끌어서 골라요.`
+        : regionMode ? '먼저 공유할 화면·창·탭을 고르고, 미리보기에서 녹화할 곳을 네모로 정해요.'
+        : snap ? '공유한 화면에서 찍을 곳을 끌어서 고르고, 필요한 순간마다 한 장씩 담아요.'
         : `녹화할 ${tool === 'tab' ? '탭' : '화면이나 창'}을 열어 두고, 브라우저가 띄우는 고르기 창에서 골라 주세요.`);
-      if (regionMode) html += `<ol id="captureSteps" class="ml-steps" aria-label="일부만 녹화하는 순서">${captureStepsHTML()}</ol>`;
+      if (regionMode && !direct && !nearIdle) html += `<ol id="captureSteps" class="ml-steps" aria-label="일부만 녹화하는 순서">${captureStepsHTML()}</ol>`;
       if (!supported) html += hint('이 기기에서는 화면 ' + (snap ? '공유' : '녹화') + '를 쓸 수 없어요. PC의 Chrome이나 Edge에서 열어 주세요. 사진·영상 넣기는 그대로 쓸 수 있어요.', true);
       const live = s === 'recording' ? 'rec' : '';
       html += `<div class="ml-status" role="status" data-live="${live}"><span class="ml-status__kind">${s === 'recording' ? '녹화 중' : s === 'paused' ? '잠깐 멈춤' : '화면 녹화'}</span><strong>${regionMode && s === 'ready' ? regionReadyText() : s === 'countdown' ? `${captureState.remaining || 0}초 뒤에 시작해요` : STATE_TEXT[s] || '준비됐어요'}</strong><span class="ml-status__time">${time((captureState.elapsed || 0) * 1000)}</span></div>`;
-      if (regionMode) html += regionSettingsHTML();
+      if (regionMode && !direct && !nearIdle) html += regionSettingsHTML(); else if (snap && cap) html += regionSettingsHTML();
       if (!snap) {
         html += divider() + two(select('maxSeconds', '가장 길게', [['15', '15초'], ['30', '30초'], ['60', '60초']], recordSettings.maxSeconds), select('countdown', '시작 전에', [['3', '3초 세기'], ['0', '바로 시작']], recordSettings.countdown))
           + select('captureFPS', '1초에 몇 장 꺼낼까요', FPS_OPTIONS, o.fps) + hint('소리는 담기지 않아요. 녹화를 멈춘 뒤 쓸 구간을 골라요.');
         if (clip) html += divider() + clipHTML();
-        if (tool === 'record') html += divider() + btn('hotkey', hotkeyOn() ? '녹화 단축키 끄기' : '녹화 단축키 켜기', false, 'ss-btn--block', 'data-ss-desktop="capture.hotkey" data-ss-why="다른 창에서도 듣는 녹화 단축키는 설치판에서 쓸 수 있어요."');
+        if (tool === 'record' || near) html += divider() + hotkeyButton();
       }
-      html += hint('브라우저의 「공유 중지」로도 끝낼 수 있어요.');
+      if (snap && near) html += divider() + hotkeyButton();
+      if (!host) html += hint('브라우저의 「공유 중지」로도 끝낼 수 있어요.');
       if (!cap) foot = clip
-        ? two(btn('extract', regionMode ? '4. 장면으로 가져오기' : '장면으로 가져오기', busy, 'ml-key'), btn('selectCapture', '다시 녹화', !supported || busy))
+        ? two(btn('extract', regionMode && !near ? '4. 장면으로 가져오기' : '장면으로 가져오기', busy, 'ml-key'), btn(near ? 'nearCapture' : 'selectCapture', '다시 녹화', !supported || busy))
+        : nearIdle ? `<div class="ml-near">${btn('nearCapture', UI.icon('crop') + (snap ? '화면에서 바로 골라 찍기' : '화면에서 바로 골라 녹화'), !supported || busy, 'ss-btn--block ml-key')}${btn('selectCapture', snap ? '창이나 화면을 골라 여러 장 찍기' : '창을 골라 미리보기에서 정하기', !supported || busy, 'ss-btn--block')}</div>`
         : btn('selectCapture', regionMode ? '1. 공유할 화면 고르기' : snap ? '찍을 화면 고르기' : '녹화할 화면 고르기', !supported || busy, 'ss-btn--block ml-key');
       else if (s === 'ready') foot = two(btn('startRecord', regionMode ? '3. 녹화 시작' : '녹화 시작', busy || regionMode && (!regionConfirmed || !regionSourceSize().width), 'ml-key'), btn('closeCapture', '공유 끝내기'));
       else if (s === 'snapshot') foot = two(btn('takeSnapshot', '지금 화면 찍기', busy, 'ml-key'), btn('closeCapture', '공유 끝내기', busy));
@@ -489,6 +495,7 @@
     busy = false; aborter = null; exporter = null;
     const d = $('progressOverlay'); if (d.open) d.close(); d.hidden = true;
     renderStatus(); renderSettings(); renderTimeline();
+    renderRegionOverlay();
   }
   function clearRecording() { if (recording?.url) URL.revokeObjectURL(recording.url); recording = null; const v = $('stageVideo'); if (!v.srcObject) { v.removeAttribute('src'); v.load(); } }
   async function loadVideoFile(file, signal, range) {
@@ -670,15 +677,20 @@
     const {width: W, height: H} = size, x = Math.floor(region.x * W + 1e-7), y = Math.floor(region.y * H + 1e-7);
     return {x, y, w: Math.max(1, Math.min(W, Math.ceil((region.x + region.w) * W - 1e-7)) - x), h: Math.max(1, Math.min(H, Math.ceil((region.y + region.h) * H - 1e-7)) - y)};
   }
+  const regionTool = () => tool === 'region' || tool === 'snapshot';
+  const regionEditable = () => !busy && !direct && (tool === 'region' && captureState.state === 'ready' || tool === 'snapshot' && captureState.state === 'snapshot');
+  const wholeRegion = () => captureRegion.x === 0 && captureRegion.y === 0 && captureRegion.w === 1 && captureRegion.h === 1;
   function regionSettingsHTML() {
-    let html = hint('고른 곳만 장면에 담아요. 녹화하는 동안에는 공유한 화면 전체가 이 기기에 잠깐 기록돼요.');
+    const snap = tool === 'snapshot';
+    let html = snap ? '' : hint('고른 곳만 장면에 담아요. 녹화하는 동안에는 공유한 화면 전체가 이 기기에 잠깐 기록돼요.');
     const size = regionSourceSize();
     if (!size.width || captureState.state === 'selecting' || (!captureActive() && !recording?.region)) return html;
-    const ready = captureState.state === 'ready' && !busy, r = regionPixels(recording?.region || captureRegion, size), disabled = ready ? '' : 'disabled';
+    const ready = regionEditable(), r = regionPixels(recording?.region || captureRegion, size), disabled = ready ? '' : 'disabled';
     const surface = ({monitor: '화면 전체', window: '프로그램 창', browser: '브라우저 탭'})[captureState.selectedSurface] || '고른 화면';
-    html += divider() + `<p id="captureSourceInfo" class="ml-source">공유한 것: <strong>${surface}</strong> · ${size.width} × ${size.height} px</p>` + group('2. 녹화할 곳')
+    html += divider() + `<p id="captureSourceInfo" class="ml-source">공유한 것: <strong>${surface}</strong> · ${size.width} × ${size.height} px</p>` + group(snap ? '찍을 곳' : '2. 녹화할 곳')
       + two(field('captureRegionX', '왼쪽 (px)', r.x, 'number', `min="0" max="${size.width - 1}" step="1" ${disabled}`), field('captureRegionY', '위 (px)', r.y, 'number', `min="0" max="${size.height - 1}" step="1" ${disabled}`))
       + two(field('captureRegionW', '너비 (px)', r.w, 'number', `min="${Math.min(16, size.width)}" max="${size.width}" step="1" ${disabled}`), field('captureRegionH', '높이 (px)', r.h, 'number', `min="${Math.min(16, size.height)}" max="${size.height}" step="1" ${disabled}`));
+    if (snap) return html + btn('regionFull', '화면 전체로', !ready, 'ss-btn--block') + hint('미리보기에서 끌거나 숫자로 정해요. 한 번 정하면 다음 장도 같은 곳을 찍어요.');
     if (ready) html += two(btn('regionApply', '이곳으로 정하기', false, 'ml-key'), btn('regionFull', '화면 전체로')) + hint('끌어서 고르거나 숫자로 정한 뒤 「이곳으로 정하기」를 눌러 주세요. 가장 작게는 16 × 16 px이고, 바꾸면 다시 정해야 해요.');
     else html += hint('녹화를 시작할 때 정한 곳을 그대로 써요. 다시 정하려면 화면을 새로 골라 주세요.');
     return html + hint('녹화하는 동안 공유한 창의 크기를 바꾸면 담기는 곳이 달라질 수 있어요.');
@@ -692,7 +704,7 @@
     captureRegion = {x: x / W, y: y / H, w: w / W, h: h / H}; invalidateRegionConfirmation(); updateRegionFields(); renderRegionOverlay(); return true;
   }
   function applyRegionInputs() {
-    if (tool !== 'region' || captureState.state !== 'ready' || busy) return false;
+    if (!regionEditable()) return false;
     const values = ['X', 'Y', 'W', 'H'].map(key => Number($('captureRegion' + key)?.value));
     return setRegionPixels({x: values[0], y: values[1], w: values[2], h: values[3]});
   }
@@ -703,6 +715,7 @@
   }
   function regionReadyText() { return regionConfirmed ? '3. 정한 곳을 녹화할 준비가 됐어요' : '2. 녹화할 곳을 고르고 정해 주세요'; }
   function updateRegionConfirmationUI() {
+    if (tool === 'snapshot') { syncRegionPreview(); return; }
     if (tool !== 'region') return;
     const b = $('panel').querySelector('[data-action="startRecord"]'); if (b) b.disabled = busy || !regionConfirmed || !!regionPointer || !regionSourceSize().width;
     const status = $('settings').querySelector('.ml-status strong'); if (status && captureState.state === 'ready') status.textContent = regionReadyText();
@@ -716,7 +729,7 @@
     confirmedRegion = clone(captureRegion); confirmedSourceSize = regionSourceSize(); regionConfirmed = true; updateRegionConfirmationUI(); toast('녹화할 곳을 정했어요. 이제 녹화를 시작할 수 있어요.');
   }
   const regionPreview = $('regionOutputPreview');
-  function regionPreviewVisible() { const v = $('stageVideo'); return tool === 'region' && !v.hidden && v.videoWidth > 0 && v.videoHeight > 0 && (captureActive() || !!recording?.region) && captureState.state !== 'selecting'; }
+  function regionPreviewVisible() { const v = $('stageVideo'); return regionTool() && !v.hidden && v.videoWidth > 0 && v.videoHeight > 0 && (captureActive() || !!recording?.region) && captureState.state !== 'selecting'; }
   function cancelRegionPreview() { if (!regionPreviewRequest) return; const v = $('stageVideo'); if (regionPreviewRequest.kind === 'video') v.cancelVideoFrameCallback?.(regionPreviewRequest.id); else cancelAnimationFrame(regionPreviewRequest.id); regionPreviewRequest = null; }
   function drawRegionPreview() {
     if (!regionPreviewVisible()) return;
@@ -724,7 +737,7 @@
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
     if (v.readyState >= 2) { try { canvas.getContext('2d').drawImage(v, p.x, p.y, p.w, p.h, 0, 0, w, h); } catch {} }
     $('regionPreviewMeta').textContent = p.w + ' × ' + p.h + ' px';
-    $('regionPreviewNote').textContent = captureState.state === 'ready' ? (regionConfirmed ? '정한 곳이에요. 이 부분만 담겨요.' : '살펴본 뒤 「이곳으로 정하기」를 눌러 주세요.') : '녹화를 시작할 때 정한 곳만 담겨요.';
+    $('regionPreviewNote').textContent = tool === 'snapshot' ? (wholeRegion() ? '지금은 화면 전체를 찍어요. 끌어서 고르면 그곳만 담겨요.' : '고른 곳이에요. 이 부분만 찍어요.') : captureState.state === 'ready' ? (regionConfirmed ? '정한 곳이에요. 이 부분만 담겨요.' : '살펴본 뒤 「이곳으로 정하기」를 눌러 주세요.') : '녹화를 시작할 때 정한 곳만 담겨요.';
   }
   function scheduleRegionPreview() {
     const v = $('stageVideo'); if (regionPreviewRequest || !regionPreviewVisible() || v.paused || v.ended) return;
@@ -734,17 +747,17 @@
   function syncRegionPreview() { regionPreview.hidden = !regionPreviewVisible(); if (regionPreview.hidden) { cancelRegionPreview(); return; } drawRegionPreview(); scheduleRegionPreview(); }
   function renderRegionOverlay() {
     const overlay = $('captureRegionOverlay'), box = $('captureRegionBox'), v = $('stageVideo'), wrap = $('stageWrap');
-    const show = tool === 'region' && !v.hidden && v.videoWidth && (captureActive() || recording?.region) && captureState.state !== 'selecting';
+    const show = regionTool() && !v.hidden && v.videoWidth && (captureActive() || recording?.region) && captureState.state !== 'selecting';
     overlay.hidden = !show; syncRegionPreview(); if (!show) return;
     const vr = v.getBoundingClientRect(), wr = wrap.getBoundingClientRect();
     Object.assign(overlay.style, {left: vr.left - wr.left + wrap.scrollLeft + 'px', top: vr.top - wr.top + wrap.scrollTop + 'px', width: vr.width + 'px', height: vr.height + 'px'});
     const r = recording?.region || captureRegion;
     Object.assign(box.style, {left: r.x * vr.width + 'px', top: r.y * vr.height + 'px', width: r.w * vr.width + 'px', height: r.h * vr.height + 'px'});
-    overlay.classList.toggle('passive', captureState.state !== 'ready' || busy);
+    overlay.classList.toggle('passive', !regionEditable());
   }
   function regionPoint(e) { const r = $('captureRegionOverlay').getBoundingClientRect(); return {x: clamp((e.clientX - r.left) / r.width, 0, 1), y: clamp((e.clientY - r.top) / r.height, 0, 1)}; }
   $('captureRegionOverlay').addEventListener('pointerdown', e => {
-    if (tool !== 'region' || captureState.state !== 'ready' || busy || e.button !== 0) return;
+    if (!regionEditable() || e.button !== 0) return;
     regionPointer = {start: regionPoint(e), previous: clone(captureRegion)}; invalidateRegionConfirmation(); e.currentTarget.setPointerCapture(e.pointerId); e.preventDefault();
   });
   $('captureRegionOverlay').addEventListener('pointermove', e => {
@@ -753,14 +766,14 @@
   });
   $('captureRegionOverlay').addEventListener('pointerup', e => {
     if (!regionPointer) return; regionPointer = null; try { e.currentTarget.releasePointerCapture(e.pointerId); } catch {}
-    updateRegionConfirmationUI(); toast('녹화할 곳을 골랐어요. 「이곳으로 정하기」를 눌러 주세요.');
+    updateRegionConfirmationUI(); if (tool === 'region') toast('녹화할 곳을 골랐어요. 「이곳으로 정하기」를 눌러 주세요.');
   });
   $('captureRegionOverlay').addEventListener('pointercancel', () => { if (regionPointer) captureRegion = regionPointer.previous; regionPointer = null; updateRegionFields(); renderRegionOverlay(); });
-  $('stageVideo').addEventListener('loadedmetadata', () => { if (tool === 'region') { renderSettings(); renderRegionOverlay(); } });
+  $('stageVideo').addEventListener('loadedmetadata', () => { if (regionTool()) { renderSettings(); renderRegionOverlay(); } });
   $('stageVideo').addEventListener('resize', () => {
     const size = regionSourceSize();
     if (confirmedSourceSize && (size.width !== confirmedSourceSize.width || size.height !== confirmedSourceSize.height) && captureState.state === 'ready') invalidateRegionConfirmation();
-    renderRegionOverlay(); if (tool === 'region' && captureState.state === 'ready') renderSettings();
+    renderRegionOverlay(); if (regionEditable()) renderSettings();
   });
   for (const event of ['play', 'seeked', 'timeupdate']) $('stageVideo').addEventListener(event, syncRegionPreview);
   $('stageVideo').addEventListener('pause', () => { cancelRegionPreview(); drawRegionPreview(); });
@@ -783,7 +796,7 @@
   const timerEl = () => $('settings').querySelector('.ml-status__time');
   const capture = new window.GifCapture({
     onState: info => {
-      const changed = info.state !== captureState.state || info.remaining !== captureState.remaining; captureState = info;
+      const changed = info.state !== captureState.state || info.remaining !== captureState.remaining; captureState = info; tellDirect(info);
       if (info.result) {
         clearRecording();
         recording = {...info.result, region: info.mode === 'region' ? clone(recordingRegion || captureRegion) : null, fromFile: false, name: '녹화', url: URL.createObjectURL(info.result.blob)};
@@ -808,6 +821,41 @@
     captureRegion = {x: 0, y: 0, w: 1, h: 1}; recordingRegion = null; regionPointer = null; invalidateRegionConfirmation(); setTool(mode);
     try { await capture.select(mode); } catch (e) { captureFail(e); }
   }
+  /* ── 화면에서 바로 고르기(설치판) ── 이 창을 숨기고 컴퓨터 화면 위에서 끌어 고른다. 고른 뒤의 녹화 · 찍기는 웹판과 같은 길이다.
+     direct: null | 'pick'(고르는 중) | 'record' | 'shot' */
+  function endDirect() { if (!direct) return; direct = null; host.capture.regionEnd().catch(() => {}); renderSettings(); renderRegionOverlay(); }
+  function tellDirect(info) {
+    if (direct !== 'record') return;
+    if (info.state === 'ready') { queueMicrotask(() => { if (direct === 'record') { capture.close(); endDirect(); } }); return; }   // 시작 전에 그만둠
+    if (['recorded', 'idle'].includes(info.state)) { endDirect(); return; }
+    host.capture.regionStatus({state: info.state, remaining: info.remaining || 0, elapsed: info.elapsed || 0, max: info.maxSeconds || 0}).catch(() => {});
+  }
+  async function nearCaptureStart(mode) {
+    if (!nearCapture() || busy || direct) return;
+    if (captureActive()) { toast('지금 공유를 끝낸 뒤 새로 골라 주세요.'); return; }
+    if (mode === 'snapshot' && count() >= LIMIT.frames) { toast(`장면은 ${LIMIT.frames}장까지 넣을 수 있어요.`); return; }
+    setTool(mode); direct = 'pick';
+    try {
+      const r = await host.capture.region({purpose: mode === 'snapshot' ? 'shot' : 'record'});
+      if (!r.ok) { if (r.error !== 'cancelled') toast(r.message || '화면에서 고르지 못했어요.', 'error'); return; }
+      if (recording) clearRecording();
+      await capture.select(mode, {picked: true});
+      const {width: W, height: H} = regionSourceSize(), {rect, display} = r.value;
+      captureRegion = {x: rect.x, y: rect.y, w: rect.w, h: rect.h};
+      if (!W || !H || Math.abs(W / H / (display.width / display.height) - 1) > .02) {      // 받은 화면의 모양이 다르면 엉뚱한 곳이 담길 수 있다
+        endDirect(); invalidateRegionConfirmation(); renderSettings(); toast('화면 크기가 달라서 바로 시작하지 않았어요. 미리보기에서 담을 곳을 확인해 주세요.'); return;
+      }
+      if (mode === 'snapshot') { direct = 'shot'; await takeSnapshot(); capture.close(); return; }
+      confirmedRegion = clone(captureRegion); confirmedSourceSize = {width: W, height: H}; regionConfirmed = true; direct = 'record';
+      await startRecording();
+    } catch (e) { captureFail(e); }
+    finally { if (direct !== 'record' || !captureActive()) endDirect(); }
+  }
+  link.on('ss:region', payload => {
+    if (direct !== 'record' || !payload) return;
+    if (payload.action === 'stop') capture.stop().catch(captureFail);
+    else if (payload.action === 'pause') { if (!capture.pause()) capture.resume(); }
+  });
   async function importRecording() {
     if (!recording || busy || captureActive()) return;
     const start = Number($('extractStart')?.value ?? extractSettings.start), end = Number($('extractEnd')?.value ?? extractSettings.end), fromFile = !!recording.fromFile;
@@ -831,7 +879,7 @@
     if (busy) return; if (count() >= LIMIT.frames) { toast(`장면은 ${LIMIT.frames}장까지 넣을 수 있어요.`); return; }
     const signal = beginTask('지금 화면을 한 장 담고 있어요');
     try {
-      const f = await capture.snapshot(); if (signal.aborted) throw abortError();
+      const f = await capture.snapshot(tool === 'snapshot' ? captureRegion : undefined); if (signal.aborted) throw abortError();
       const id = await prepareSource(f.blob, `화면 ${String(count() + 1).padStart(3, '0')}.png`);
       if (signal.aborted || count() >= LIMIT.frames) { collectSources(); throw abortError(); }
       addPrepared([frameFromSource(id)], '지금 화면을 한 장 담았어요.');
@@ -1047,19 +1095,24 @@
   link.on('ss:handoff:ack', payload => { if (payload && payload.ok === false) UI.toast(payload.message || '받는 쪽에서 파일을 열지 못했어요.', {type: 'error'}); });
 
   /* ── 설치판에서만 되는 것(웹에서는 「설치판」 배지가 붙고 까닭을 알려 준다) ── */
+  const hotkeyButton = () => btn('hotkey', `${tool === 'snapshot' ? '찍기' : '녹화'} 단축키 ${hotkeyOn() ? '끄기' : '켜기'}`, false, 'ss-btn--block', 'data-ss-desktop="capture.hotkey" data-ss-why="다른 창에서도 듣는 녹화 단축키는 설치판에서 쓸 수 있어요."');
+  const nearCapture = () => !!(host?.has?.('capture.region') && host.capture?.region);
   const hotkeyOn = () => { try { return localStorage.getItem('gif.hotkey') === '1'; } catch { return false; } };
   async function toggleHotkey(force) {
     if (!host?.capture?.hotkey || !host.has?.('capture.hotkey')) return;
-    const on = force ?? !hotkeyOn(), done = await host.capture.hotkey('motion-record', on ? 'CommandOrControl+Shift+R' : null);
+    const on = force ?? !hotkeyOn(), done = await host.capture.hotkey('motion-record', on ? 'CommandOrControl+Shift+G' : null);
     if (!done.ok) { UI.toast(done.message || '단축키를 정하지 못했어요.', {type: 'error'}); return; }
     try { localStorage.setItem('gif.hotkey', on ? '1' : '0'); } catch {}
-    if (force === undefined) { renderSettings(); toast(on ? `어느 창에서나 ${MOD}+Shift+R로 녹화를 시작하고 멈춰요.` : '녹화 단축키를 껐어요.'); }
+    if (force === undefined) { renderSettings(); toast(on ? tool === 'snapshot' ? `어느 창에서나 ${MOD}+Shift+G로 찍을 곳을 골라요.` : `어느 창에서나 ${MOD}+Shift+G로 녹화를 시작하고 멈춰요.` : '녹화 단축키를 껐어요.'); }
   }
   link.on('ss:hotkey', payload => {
     if (!payload || payload.name !== 'motion-record' || busy) return;
     const s = captureState.state;
     if (['recording', 'paused', 'countdown'].includes(s)) capture.stop().catch(() => {});
+    else if (direct) return;
     else if (s === 'ready') startRecording();
+    else if (s === 'snapshot') takeSnapshot();
+    else if (nearCapture() && regionTool()) nearCaptureStart(tool);
     else if (!captureActive()) selectCapture('record');
   });
   function runHostJob(job, signal, label) {
@@ -1122,14 +1175,15 @@
 <h3>넣을 수 있는 것</h3>
 <p>사진(PNG · JPEG · WebP), 움직이는 그림(GIF · WebP · PNG), 영상(MP4 · WebM · MOV). 영상은 쓸 구간을 골라 장면으로 꺼내요. 장면은 모두 ${LIMIT.frames}장, 긴 쪽 ${LIMIT.side} px, 사진 한 장 50 MB, 영상 500 MB까지예요.</p>
 <h3>화면 녹화</h3>
-<p>PC의 Chrome · Edge에서 돼요. 브라우저가 띄우는 창에서 화면·창·탭을 직접 골라요. 맥에서는 처음에 화면 기록 허용을 물어볼 수 있어요. 한 번에 15 · 30 · 60초까지 녹화하고, 소리는 담기지 않아요. 「화면 일부만 녹화」는 공유한 화면에서 네모로 고른 곳만 담아요.</p>
+<p>PC의 Chrome · Edge에서 돼요. 브라우저가 띄우는 창에서 화면·창·탭을 직접 골라요. 맥에서는 처음에 화면 기록 허용을 물어볼 수 있어요. 한 번에 15 · 30 · 60초까지 녹화하고, 소리는 담기지 않아요. 「화면 일부만 녹화」와 「한 장씩 찍기」는 공유한 화면에서 네모로 고른 곳만 담아요.</p>
 <h3>저장 형식</h3>
 <table><tbody><tr><th>GIF</th><td>어디에나 넣을 수 있어요. 「바뀐 곳만 담기」로 용량을 줄이고, 「색 띠 줄이기」로 사진을 부드럽게 해요.</td></tr><tr><th>MP4</th><td>가장 작고 색이 고와요. 소리는 없어요.</td></tr><tr><th>WebP</th><td>GIF보다 작고 고와요. 오래된 프로그램에서는 안 열릴 수 있어요.</td></tr></tbody></table>
 <p>「용량 맞추기」를 켜면 정한 크기 아래가 되도록 크기·색 수·화질을 스스로 줄여 다시 만들어요.</p>
 <h3>웹판과 설치판</h3>
 <table><thead><tr><th>할 일</th><th>웹판</th><th>설치판</th></tr></thead><tbody>
 <tr><td>화면·창 녹화</td><td>브라우저가 띄우는 창에서 고르기</td><td>앱 안에서 바로 고르기</td></tr>
-<tr><td>녹화 단축키</td><td>이 탭이 앞에 있을 때만</td><td>다른 창에서도 ${MOD}+Shift+R</td></tr>
+<tr><td>담을 곳 고르기</td><td>화면을 공유한 뒤 미리보기에서 끌기</td><td>컴퓨터 화면 위에서 바로 끌기</td></tr>
+<tr><td>녹화 단축키</td><td>이 탭이 앞에 있을 때만</td><td>다른 창에서도 ${MOD}+Shift+G</td></tr>
 <tr><td>더 고운 GIF</td><td>한 번 훑어 색 고르기</td><td>두 번 훑어 색 고르기 + MP4 · WebP 함께 저장</td></tr></tbody></table>
 <h3>단축키</h3>
 <table><tbody><tr><td>파일 고르기</td><td>${MOD}+O</td></tr><tr><td>실행 취소 · 다시 실행</td><td>${MOD}+Z · ${MOD}+Shift+Z / ${MOD}+Y</td></tr><tr><td>만들고 저장 · 다시 저장</td><td>${MOD}+Enter · ${MOD}+S</td></tr><tr><td>재생 · 장면 옮겨 가기</td><td>Space · ← →</td></tr><tr><td>고른 장면 지우기</td><td>Delete</td></tr><tr><td>도구 고르기</td><td>1~9 · 화면 일부만 녹화는 0</td></tr><tr><td>도움말 · 도구 목록 접기 · 화면 밝기</td><td>F1 · [ · D</td></tr></tbody></table>
@@ -1144,8 +1198,8 @@
       pick: () => $('imageInput').click(), images: () => { setTool('images'); $('imageInput').click(); }, demo: loadDemo,
       record: () => selectCapture('record'), tab: () => selectCapture('tab'), region: () => selectCapture('region'), snapshot: () => selectCapture('snapshot'),
       regionApply: confirmCaptureRegion,
-      regionFull: () => { if (captureState.state === 'ready') { captureRegion = {x: 0, y: 0, w: 1, h: 1}; invalidateRegionConfirmation(); updateRegionFields(); renderRegionOverlay(); } },
-      selectCapture: () => selectCapture(tool), startRecord: startRecording, pauseRecord: () => capture.pause(), resumeRecord: () => capture.resume(),
+      regionFull: () => { if (regionEditable()) { captureRegion = {x: 0, y: 0, w: 1, h: 1}; invalidateRegionConfirmation(); updateRegionFields(); renderRegionOverlay(); } },
+      nearCapture: () => nearCaptureStart(tool), selectCapture: () => selectCapture(tool), startRecord: startRecording, pauseRecord: () => capture.pause(), resumeRecord: () => capture.resume(),
       stopRecord: () => capture.stop().catch(captureFail), closeCapture: () => { capture.close(); invalidateRegionConfirmation(); renderCanvas(); },
       takeSnapshot, extract: importRecording,
       markStart: () => { extractSettings.start = Math.round(clamp($('stageVideo').currentTime, 0, recording?.duration || 0) * 100) / 100; if (extractSettings.end <= extractSettings.start) extractSettings.end = Math.round(Math.min(recording?.duration || 0, extractSettings.start + 1) * 100) / 100; renderSettings(); },

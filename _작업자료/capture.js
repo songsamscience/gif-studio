@@ -136,7 +136,7 @@
       callback(this.onPreview, null);
     }
 
-    async select(mode = 'record') {
+    async select(mode = 'record', {picked: already = false} = {}) {
       const support = GifCapture.support();
       if (!support.capture || (mode !== 'snapshot' && !support.recording)) {
         throw this._error(new Error(support.reason));
@@ -156,7 +156,7 @@
       let stream;
       try {
         const host = global.songsamHost;
-        if (host && host.has && host.has('capture.screen') && host.capture && host.capture.choose) {
+        if (!already && host && host.has && host.has('capture.screen') && host.capture && host.capture.choose) {
           const picked = await host.capture.choose({types: this.mode === 'tab' ? ['window'] : ['screen', 'window']});
           if (!picked || !picked.ok) {
             const error = new Error((picked && picked.message) || '녹화할 화면을 고르지 않았어요.');
@@ -354,7 +354,8 @@
       return promise;
     }
 
-    async snapshot() {
+    /* region: 전체를 1로 본 {x, y, w, h}. 없으면 화면 전체를 담는다. */
+    async snapshot(region) {
       if (this.state !== 'snapshot' || !this.stream || !this.video) throw this._error(new Error('한 장 캡처에서 공유할 화면을 먼저 선택해 주세요.'));
       const epoch = this._epoch;
       const video = this.video;
@@ -364,15 +365,20 @@
         const sourceWidth = video.videoWidth;
         const sourceHeight = video.videoHeight;
         if (!sourceWidth || !sourceHeight) throw new Error('공유 영상이 아직 준비되지 않았어요. 잠시 뒤 캡처해 주세요.');
-        const scale = Math.min(1, 1280 / Math.max(sourceWidth, sourceHeight));
-        const width = Math.max(1, Math.round(sourceWidth * scale));
-        const height = Math.max(1, Math.round(sourceHeight * scale));
+        const box = region || {x: 0, y: 0, w: 1, h: 1};
+        const cx = clamp(Math.floor(box.x * sourceWidth + 1e-7), 0, sourceWidth - 1);
+        const cy = clamp(Math.floor(box.y * sourceHeight + 1e-7), 0, sourceHeight - 1);
+        const cw = clamp(Math.ceil((box.x + box.w) * sourceWidth - 1e-7) - cx, 1, sourceWidth - cx);
+        const ch = clamp(Math.ceil((box.y + box.h) * sourceHeight - 1e-7) - cy, 1, sourceHeight - cy);
+        const scale = Math.min(1, 1280 / Math.max(cw, ch));
+        const width = Math.max(1, Math.round(cw * scale));
+        const height = Math.max(1, Math.round(ch * scale));
         const canvas = document.createElement('canvas');
         canvas.width = width;
         canvas.height = height;
         const context = canvas.getContext('2d', {alpha: false});
         if (!context) throw new Error('이미지 처리 화면을 준비하지 못했어요. 다른 작업을 닫고 다시 캡처해 주세요.');
-        context.drawImage(video, 0, 0, width, height);
+        context.drawImage(video, cx, cy, cw, ch, 0, 0, width, height);
         const blob = await pngBlob(canvas);
         canvas.width = canvas.height = 1;
         if (epoch !== this._epoch) throw abortError();

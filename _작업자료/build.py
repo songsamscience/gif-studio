@@ -3,10 +3,10 @@
 쓰는 법: python3 build.py [나갈 파일]   (생략하면 한 칸 위 폴더의 index.html)
 """
 from pathlib import Path
+import re
 import sys
 
-VERSION = '2.0'
-SS_DATE = '2026-12-26'
+SS_DATE = '2026-12-27'
 source = Path(__file__).resolve().parent
 
 
@@ -19,12 +19,15 @@ def script(name):
     return read(name).replace('</script', '<\\/script')
 
 
+# 버전 번호는 news.js(달라진 점) 맨 앞 한 곳에만 적습니다.
+VERSION = re.search(r"versions: \[\s*\{ v: '([^']+)'", read('news.js')).group(1)
+
 parts = {
     '__SS_CSS__': read('songsam-ui.css'),
     '__SS_JS__': script('songsam-ui.js'),
     '__APP_CSS__': read('app.css'),
     '__ICON_NOTICE__': read('icon-notice.html').strip(),
-    '__APP_SCRIPTS__': '\n'.join('<script>\n' + script(n) + '\n</script>' for n in ['encoder.js', 'capture.js', 'media.js', 'app.js']),
+    '__APP_SCRIPTS__': '\n'.join('<script>\n' + script(n) + '\n</script>' for n in ['songsam-news.js', 'news.js', 'encoder.js', 'capture.js', 'media.js', 'app.js']),
 }
 html = read('shell.html')
 for mark, text in parts.items():

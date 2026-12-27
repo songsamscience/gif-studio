@@ -1,4 +1,4 @@
-# 송쌤과학 모션랩 V2.0.1 (옛 이름: GIF 스튜디오)
+# 송쌤과학 모션랩 V2.1.0 (옛 이름: GIF 스튜디오)
 
 화면 녹화, 사진 여러 장, 영상 파일을 움직이는 GIF·MP4·WebP로 만드는 교사용 도구입니다. 파일은 모두 내 기기에서만 처리합니다.
 
@@ -10,7 +10,7 @@
 - **화면 녹화**는 웹 주소나 localhost에서 됩니다. 파일로 열어 녹화가 안 되면 `로컬실행.bat`(윈도우)·`로컬실행.command`(맥)를 두 번 눌러 엽니다(Python 3 필요).
 
 ## 만드는 순서
-1. **가져오기** — 사진(PNG·JPEG·WebP), 움직이는 그림(GIF·WebP·PNG), 영상(MP4·WebM·MOV)을 넣거나 화면·창·탭·화면 일부를 녹화합니다. 영상과 녹화는 쓸 구간을 골라 장면으로 꺼냅니다.
+1. **가져오기** — 사진(PNG·JPEG·WebP), 움직이는 그림(GIF·WebP·PNG), 영상(MP4·WebM·MOV)을 넣거나 화면·창·탭·화면 일부를 녹화합니다. 영상과 녹화는 쓸 구간을 골라 장면으로 꺼냅니다. 「화면 일부만 녹화」와 「한 장씩 찍기」는 미리보기에서 끌어 고른 곳만 담습니다.
 2. **다듬기** — 장면 순서·복제·지우기·솎기, 보여 줄 시간·빠르기·전체 길이, 자르기·크기, 글자·화살표·네모·가리기.
 3. **저장** — 위의 저장 단추를 한 번 누르면 만들고 바로 내려받습니다. 형식은 「저장 설정」에서 GIF·MP4·WebP 가운데 고릅니다.
 
@@ -35,6 +35,6 @@
 - `index.html?embed=1`: 채널·도구 이름·테마 단추·아래 표시가 숨습니다.
 - 받기: `ss:handoff`의 `frames`(사진 → 장면), `clip-to-gif`(영상, `meta.start`·`meta.end` 초), `open`. 결과는 `ss:handoff:ack`로 알립니다.
 - 보내기: `image`로 PNG 한 장(`intent: open`).
-- 설치판(`window.songsamHost`)이 있으면 `files.save`로 저장하고, `capture.choose`(대상 고르기)·`capture.hotkey`(`motion-record`)·`media.run`(고운 GIF + WebP)을 씁니다.
+- 설치판(`window.songsamHost`)이 있으면 `files.save`로 저장하고, `capture.choose`(대상 고르기)·`capture.region`(컴퓨터 화면 위에서 바로 고르기)·`capture.hotkey`(`motion-record`)·`media.run`(고운 GIF + WebP)을 씁니다.
 
 바깥 구성요소와 고지는 `라이선스.md`에 있습니다.
